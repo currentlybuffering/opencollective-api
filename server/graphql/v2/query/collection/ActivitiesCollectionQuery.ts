@@ -1,5 +1,6 @@
 import assert from 'assert';
 
+import express from 'express';
 import { GraphQLList, GraphQLNonNull } from 'graphql';
 import { GraphQLBoolean } from 'graphql/type';
 import { GraphQLDateTime } from 'graphql-scalars';
@@ -88,7 +89,7 @@ const ActivitiesCollectionArgs = {
 const ActivitiesCollectionQuery = {
   type: new GraphQLNonNull(GraphQLActivityCollection),
   args: ActivitiesCollectionArgs,
-  async resolve(_: void, args, req): Promise<CollectionReturnType> {
+  async resolve(_: void, args, req: express.Request): Promise<CollectionReturnType> {
     checkRemoteUserCanUseAccount(req, { signedOutMessage: 'You need to be logged in to view activities.' });
     const isRoot = req.remoteUser.isRoot();
     const { offset, limit } = args;
@@ -112,7 +113,15 @@ const ActivitiesCollectionQuery = {
       const isUserType = individual.type === CollectiveType.USER;
       assert(isUserType, new BadRequest(`Individual must be an individual, got ${individual.type}`));
       assert(Boolean(host), new BadRequest('Individual must be associated with a host'));
-      user = await req.loaders.User.byCollectiveId.load(individual.id);
+      if (individual.isIncognito) {
+        const canSeePrivateProfileInfo = await req.loaders.Collective.canSeePrivateProfileInfo.load(individual.id);
+        if (canSeePrivateProfileInfo) {
+          const mainProfile = await req.loaders.Collective.mainProfileFromIncognito.load(individual.id);
+          user = mainProfile && (await req.loaders.User.byCollectiveId.load(mainProfile.id));
+        }
+      } else {
+        user = await req.loaders.User.byCollectiveId.load(individual.id);
+      }
       assert(Boolean(user), new NotFound('User not found'));
     }
 
