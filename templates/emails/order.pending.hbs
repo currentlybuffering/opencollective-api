@@ -10,7 +10,7 @@ Subject: {{#if instructions}}ACTION REQUIRED:{{/if}} Contribution request receiv
 <p>Hi,</p>
 {{/if}}
 
-<p>We have received your contribution request of <strong>{{currency order.totalAmount currency=order.currency}}</strong>{{#if order.platformTipAmount}} (including a {{currency order.platformTipAmount currency=order.currency}} tip to the Open Collective Platform){{/if}} to <strong><a href="{{config.env.website}}/{{collective.slug}}">{{collective.name}}</a></strong>.</p>
+<p>We have received your contribution request of <strong>{{currency order.totalAmount currency=order.currency}}</strong>{{#if order.platformTipAmount}} (including a {{currency order.platformTipAmount currency=order.currency}} tip to the Open Collective Platform){{/if}} to <strong><a href="{{accountUrl collective}}">{{collective.name}}</a></strong>.</p>
 
 <p>To complete your contribution, please follow the payment instructions below. The amount will be credited to {{collective.name}} once your payment has been received and confirmed.</p>
 

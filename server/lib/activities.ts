@@ -4,6 +4,7 @@ import { isEmpty, isNil, lowerCase } from 'lodash';
 import activities from '../constants/activities';
 import { TransactionTypes } from '../constants/transactions';
 
+import { getAccountPageUrl, getEntityUrl } from './account-urls';
 import { formatCurrency } from './currency';
 import { capitalize } from './utils';
 
@@ -39,14 +40,18 @@ const doFormatMessage = (activity, format): string | { message: string; options:
   if (activity.data.fromCollective) {
     fromCollective = getUserString(format, activity.data.fromCollective);
     if (fromCollective) {
-      fromCollective = linkify(format, `${config.host.website}/${activity.data.fromCollective.slug}`, fromCollective);
+      fromCollective = linkify(format, getAccountPageUrl(activity.data.fromCollective), fromCollective);
     }
   }
 
   // get collective data
   if (activity.data.collective) {
     collectiveName = activity.data.collective.name;
-    ({ publicUrl } = activity.data.collective);
+    if (activity.data.collective.isPrivate) {
+      publicUrl = getAccountPageUrl(activity.data.collective);
+    } else {
+      publicUrl = activity.data.collective.publicUrl || getAccountPageUrl(activity.data.collective);
+    }
   }
 
   // get host data
@@ -87,7 +92,7 @@ const doFormatMessage = (activity, format): string | { message: string; options:
     currency = currency || activity.data.expense.currency;
     description = linkify(
       format,
-      `${config.host.website}/${activity.data.collective.slug}/expenses/${activity.data.expense.id}`,
+      getEntityUrl(activity.data.expense, `/${activity.data.collective.slug}/expenses/${activity.data.expense.id}`),
       description || activity.data.expense.description,
     );
   }
@@ -105,7 +110,7 @@ const doFormatMessage = (activity, format): string | { message: string; options:
     if (memberCollective.isGuest || memberCollective.isIncognito) {
       member = memberCollective.name || 'A guest';
     } else {
-      member = linkify(format, `${config.host.website}/${memberCollective.slug}`, memberCollective.name);
+      member = linkify(format, getAccountPageUrl(memberCollective), memberCollective.name);
     }
   }
 
@@ -204,10 +209,10 @@ const doFormatMessage = (activity, format): string | { message: string; options:
       return handleCollectiveApply(activity, format);
 
     case activities.COLLECTIVE_APPROVED:
-      return `Collective approved: ${collective} has been approved by ${linkify(format, `${config.host.website}/${activity.data.host.slug}`, activity.data.host.name)}`;
+      return `Collective approved: ${collective} has been approved by ${linkify(format, getAccountPageUrl(activity.data.host), activity.data.host.name)}`;
 
     case activities.COLLECTIVE_REJECTED:
-      return `Collective rejected: ${collective} has been rejected by ${linkify(format, `${config.host.website}/${activity.data.host.slug}`, activity.data.host.name)}`;
+      return `Collective rejected: ${collective} has been rejected by ${linkify(format, getAccountPageUrl(activity.data.host), activity.data.host.name)}`;
 
     case activities.COLLECTIVE_UNHOSTED:
       return `Collective unhosted: ${collective} is no longer hosted by ${getUserString(format, activity.data.host)}`;
@@ -275,8 +280,8 @@ const doFormatMessage = (activity, format): string | { message: string; options:
 
 const handleCollectiveApply = (activity, format) => {
   const { collective, host } = activity.data;
-  const collectiveStr = linkify(format, `${config.host.website}/${collective.slug}`, collective.name);
-  const hostStr = linkify(format, `${config.host.website}/${host.slug}`, host.name);
+  const collectiveStr = linkify(format, getAccountPageUrl(collective), collective.name);
+  const hostStr = linkify(format, getAccountPageUrl(host), host.name);
   const message = `${collectiveStr} requested to be hosted by ${hostStr}`;
   if (format !== 'slack') {
     return message;

@@ -8,7 +8,7 @@ Subject: {{#ifCond currency '===' 'USD'}}💵 {{/ifCond}}{{#ifCond currency '===
    <td>
      <center>
       <h1>{{#ifCond currency '===' 'USD'}}💵{{/ifCond}}{{#ifCond currency '===' 'EUR'}}💶{{/ifCond}}{{#ifCond currency '===' 'GBP'}}💷{{/ifCond}}</h1>
-      <p>You have a {{currency initialBalance currency=currency}} gift card from <a href="{{config.host.website}}/{{emitter.slug}}">{{emitter.name}}</a>. It has been added to your Open Collective account. 🎉</p>
+      <p>You have a {{currency initialBalance currency=currency}} gift card from <a href="{{accountUrl emitter}}">{{emitter.name}}</a>. It has been added to your Open Collective account. 🎉</p>
       <p>&nbsp;</p>
      </center>
    </td>

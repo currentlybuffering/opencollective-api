@@ -29,7 +29,7 @@ Subject: Your contribution to {{{collective.name}}} is ready to be resumed!
 
 
 <div style="text-align: center; margin: 2em 0;">
-  <a href="{{config.host.website}}/dashboard/{{fromCollective.slug}}/outgoing-contributions?status=PAUSED&resumeOrderId={{order.id}}" class="btn blue" style="padding: 1em 2em;">
+  <a href="{{dashboardUrl fromCollective section='outgoing-contributions' status='PAUSED' resumeOrderId=order.id}}" class="btn blue" style="padding: 1em 2em;">
     <div style="font-size: 17px;">Resume my Contribution</div>
   </a>
 </div>
@@ -37,16 +37,16 @@ Subject: Your contribution to {{{collective.name}}} is ready to be resumed!
 {{#if (isEqual nbRemindersLeft 1)}}
 <p>
   We will send you one final reminder in case you forget to resume your contribution. If you don't want to receive it, you can cancel your recurring contribution  
-  from your <a href="{{config.host.website}}/dashboard/{{fromCollective.slug}}/outgoing-contributions?status=PAUSED">Dashboard</a>. If you don't take any action, your contribution will be automatically marked as cancelled.
+  from your <a href="{{dashboardUrl fromCollective section='outgoing-contributions' status='PAUSED'}}">Dashboard</a>. If you don't take any action, your contribution will be automatically marked as cancelled.
 </p>
 {{else if nbRemindersLeft}}
 <p>
   We will send you {{nbRemindersLeft}} more reminders in case you forget to resume your contribution. If you don't want to receive them, you can cancel your recurring contribution  
-  from your <a href="{{config.host.website}}/dashboard/{{fromCollective.slug}}/outgoing-contributions?status=PAUSED">Dashboard</a>. If you don't take any action, your contribution will be automatically marked as cancelled.
+  from your <a href="{{dashboardUrl fromCollective section='outgoing-contributions' status='PAUSED'}}">Dashboard</a>. If you don't take any action, your contribution will be automatically marked as cancelled.
 </p>
 {{else}}
 <p>
-  This is the last reminder we're sending you. If you don't want to resume your contribution, you can cancel it from your <a href="{{config.host.website}}/dashboard/{{fromCollective.slug}}/outgoing-contributions?status=PAUSED">Dashboard</a>.
+  This is the last reminder we're sending you. If you don't want to resume your contribution, you can cancel it from your <a href="{{dashboardUrl fromCollective section='outgoing-contributions' status='PAUSED'}}">Dashboard</a>.
 </p>
 {{/if}}
 

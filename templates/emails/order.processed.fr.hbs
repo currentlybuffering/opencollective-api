@@ -34,7 +34,7 @@ Subject: {{#if erratum}}[Erratum] {{/if}}Merci pour votre contribution de {{curr
   {{/if}}
 
   <p>Vous pouvez suivre nos activités et voir comment nous utilisons les fonds sur la page de notre collectif :
-    <a href="https://opencollective.com/{{collective.slug}}">https://opencollective.com/{{collective.slug}}</a>
+    <a href="{{accountUrl collective}}">{{accountUrl collective}}</a>
   </p>
 
   {{#if customMessage}}
@@ -45,7 +45,7 @@ Subject: {{#if erratum}}[Erratum] {{/if}}Merci pour votre contribution de {{curr
   {{/if}}
 
   <h2>Aidez-nous à développer notre communauté !</h2>
-  <p>Partagez cette URL : <a href="https://opencollective.com/{{collective.slug}}">https://opencollective.com/{{collective.slug}}</a></p>
+  <p>Partagez cette URL : <a href="{{accountUrl collective}}">{{accountUrl collective}}</a></p>
 
   {{#if subscriptionsLink}}
   <p>

@@ -176,7 +176,7 @@ Subject: Outstanding payment for your Open Collective platform subscription
                     <span style="color: #666; font-size: 14px;">- Due {{moment dueDate}}</span>
                   {{/if}}
                 </div>
-                <a href="{{../config.host.website}}/dashboard/{{../collective.slug}}/platform-subscription?ExpenseId={{id}}" style="color: {{../theme.colors.blue.[600]}}; text-decoration: none; font-size: 14px;">View →</a>
+                <a href="{{dashboardUrl ../collective section='platform-subscription' ExpenseId=id}}" style="color: {{../theme.colors.blue.[600]}}; text-decoration: none; font-size: 14px;">View →</a>
               </div>
             </li>
           {{/each}}
@@ -192,7 +192,7 @@ Subject: Outstanding payment for your Open Collective platform subscription
     </div>
 
     <div class="last-section">
-      <a href="{{config.host.website}}/dashboard/{{collective.slug}}/platform-subscription" class="btn blue">
+      <a href="{{dashboardUrl collective 'platform-subscription'}}" class="btn blue">
         Pay Now
       </a>
       

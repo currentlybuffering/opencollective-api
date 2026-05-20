@@ -4283,8 +4283,12 @@ Collective.init(
     },
 
     publicUrl: {
-      type: new DataTypes.VIRTUAL(DataTypes.STRING, ['slug']),
+      type: new DataTypes.VIRTUAL(DataTypes.STRING, ['slug', 'publicId', 'isPrivate']),
       get() {
+        if (this.isPrivate && this.publicId) {
+          return `${config.host.website}/permalink/${this.publicId}`;
+        }
+
         return `${config.host.website}/${this.get('slug')}`;
       },
     },

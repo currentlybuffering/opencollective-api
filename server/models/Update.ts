@@ -14,6 +14,7 @@ import activities from '../constants/activities';
 import PlatformConstants from '../constants/platform';
 import MemberRoles from '../constants/roles';
 import * as errors from '../graphql/errors';
+import { getEntityUrl } from '../lib/account-urls';
 import logger from '../lib/logger';
 import { EntityShortIdPrefix } from '../lib/permalink/entity-map';
 import * as SQLQueries from '../lib/queries';
@@ -159,7 +160,7 @@ class Update extends ModelWithPublicId<
         fromCollective: this.fromCollective.activity,
         collective: this.collective.activity,
         update: this.activity,
-        url: `${config.host.website}/${this.collective.slug}/updates/${this.slug}`,
+        url: getEntityUrl(this, `/${this.collective.slug}/updates/${this.slug}`),
       },
     });
 

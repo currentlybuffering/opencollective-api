@@ -53,7 +53,7 @@ h3 {
       <td valign="top" width="50"><img src="{{config.host.website}}/static/images/email/vertical-line-green.png" width="30" /></td>
       <td valign="top">
         <h3 class="grey">Create</h3>
-        <p class="grey">Your Collective {{> linkCollective collective=collective}} has been created. Share this link and start accepting financial contributions: <a href="{{config.host.website}}/{{collective.slug}}">{{config.host.website}}/{{collective.slug}}</a></p>
+        <p class="grey">Your Collective {{> linkCollective collective=collective}} has been created. Share this link and start accepting financial contributions: <a href="{{accountUrl collective}}">{{accountUrl collective}}</a></p>
       </td>
       <td valign="top">
         <img src="{{config.host.website}}/static/images/email/github.signup.step1.png" width="180" />
@@ -64,7 +64,7 @@ h3 {
       <td valign="top" width="50"><img src="{{config.host.website}}/static/images/email/vertical-line-grey.png" width="30"  class="step"/></td>
       <td valign="top">
         <h3>Customize</h3>
-        <p>Make this Collective your own! Add a logo, cover image, pick your color, and fill out your About section, by clicking those elements of your page. You can also <a href="{{config.host.website}}/dashboard/{{collective.slug}}">visit your settings</a> to create custom contribution tiers and add more team members. (<a href="https://documentation.opencollective.com/collectives/creating-a-collective">learn more</a>).</p>
+        <p>Make this Collective your own! Add a logo, cover image, pick your color, and fill out your About section, by clicking those elements of your page. You can also <a href="{{dashboardUrl collective}}">visit your settings</a> to create custom contribution tiers and add more team members. (<a href="https://documentation.opencollective.com/collectives/creating-a-collective">learn more</a>).</p>
       </td>
       <td valign="top">
         <img src="{{config.host.website}}/static/images/email/github.signup.step2.png" width="180" />

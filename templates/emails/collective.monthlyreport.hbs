@@ -133,7 +133,7 @@ Subject: {{{collective.name}}} {{month}} {{year}} Report
   <table border=0 class="section">
     <tr>
       <td><h2>📌 Goals</h2></td>
-      <td><div class="action"><a href="{{config.host.website}}/dashboard/{{@root.collective.slug}}/goals">Edit goals</a></div></td>
+      <td><div class="action"><a href="{{dashboardUrl @root.collective 'goals'}}">Edit goals</a></div></td>
     </tr>
   </table>
 
@@ -146,23 +146,23 @@ Subject: {{{collective.name}}} {{month}} {{year}} Report
   ({{collective.nextGoal.percentage}} - missing {{currency collective.nextGoal.missing.amount currency=collective.currency}}{{#if collective.nextGoal.missing.interval}}/{{collective.nextGoal.missing.interval}}{{/if}})
   </div>
   {{else}}
-  <p><a href="{{config.host.website}}/dashboard/{{@root.collective.slug}}/goals">Set a goal</a> to motivate contributions.</p>
+  <p><a href="{{dashboardUrl @root.collective 'goals'}}">Set a goal</a> to motivate contributions.</p>
   {{/if}}
 
   <table border=0 class="section">
     <tr>
       <td><h2>🗞 Updates</h2></td>
-      <td><div class="action"><a href="{{config.host.website}}/dashboard/{{@root.collective.slug}}/updates/new">Post an Update</a></div></td>
+      <td><div class="action"><a href="{{dashboardUrl @root.collective 'updates/new'}}">Post an Update</a></div></td>
     </tr>
   </table>
   {{#if collective.updates}}
   <ul>
     {{#each collective.updates}}
-    <li>{{moment publishedAt format="MM/DD"}} <a href="{{config.host.website}}/dashboard/{{@root.collective.slug}}/updates/{{slug}}">{{title}}</a></li>
+    <li>{{moment publishedAt format="MM/DD"}} <a href="{{dashboardUrl @root.collective (concat 'updates/' slug)}}">{{title}}</a></li>
     {{/each}}
   </ul>
   {{else}}
-    <p>{{#if collective.stats.backers.lastMonth}}Your {{collective.stats.backers.lastMonth}} contributors haven't heard from you this month.{{/if}} <a href="{{config.host.website}}/{{collective.slug}}/updates">Post an Update</a> to let your community know what you're up to.</p>
+    <p>{{#if collective.stats.backers.lastMonth}}Your {{collective.stats.backers.lastMonth}} contributors haven't heard from you this month.{{/if}} <a href="{{accountUrl collective}}/updates">Post an Update</a> to let your community know what you're up to.</p>
   {{/if}}
 
   {{#if collective.newOrders}}
@@ -172,7 +172,7 @@ Subject: {{{collective.name}}} {{month}} {{year}} Report
     <table border=0 class="backer">
       <tr>
         <td valign="top" width="48">
-          <a href="{{@root.config.host.website}}/{{fromCollective.slug}}">
+          <a href="{{accountUrl fromCollective}}">
             {{#if isSponsor}}
               <img src="{{@root.config.host.images}}/{{fromCollective.slug}}/logo.png}" height="48" alt="{{fromCollective.name}}" border="0" />
             {{else}}
@@ -208,7 +208,7 @@ Subject: {{{collective.name}}} {{month}} {{year}} Report
     <table border=0 class="backer">
       <tr>
         <td valign="top" width="48">
-          <a href="{{@root.config.host.website}}/{{fromCollective.slug}}">
+          <a href="{{accountUrl fromCollective}}">
             {{#if isSponsor}}
               <img src="{{@root.config.host.images}}/{{fromCollective.slug}}/logo.png}" height="48" alt="{{fromCollective.name}}" border="0" />
             {{else}}
@@ -238,7 +238,7 @@ Subject: {{{collective.name}}} {{month}} {{year}} Report
   <table border=0 class="section">
     <tr>
       <td><h2>🗒 Expenses</h2></td>
-      <td><div class="action"><a href="{{config.host.website}}/{{@root.collective.slug}}/expenses/new">Submit Expense</a></div></td>
+      <td><div class="action"><a href="{{accountUrl @root.collective}}/expenses/new">Submit Expense</a></div></td>
     </tr>
   </table>
 
@@ -248,7 +248,7 @@ Subject: {{{collective.name}}} {{month}} {{year}} Report
     <tr>
       <td valign="top">{{moment createdAt format="MM/DD"}}</td>
       <td align="right" valign="top" nowrap class="negative">{{currency amount currency=currency}}</td>
-      <td valign="top" width="100%"><a href="{{@root.config.host.website}}/{{@root.collective.slug}}/expenses#{{id}}">{{description}}</a></td>
+      <td valign="top" width="100%"><a href="{{permalink expense}}">{{description}}</a></td>
       <td valign="top" class="{{toLowerCase status}}">{{toLowerCase status}}</td>
     </tr>
   {{else}}
@@ -260,7 +260,7 @@ Subject: {{{collective.name}}} {{month}} {{year}} Report
   <table border=0 class="section">
     <tr>
       <td><h2>🏷 Tiers</h2></td>
-      <td><div class="action"><a href="{{config.host.website}}/dashboard/{{@root.collective.slug}}/tiers">Edit tiers</a></div></td>
+      <td><div class="action"><a href="{{dashboardUrl @root.collective 'tiers'}}">Edit tiers</a></div></td>
     </tr>
   </table>
   <ul>

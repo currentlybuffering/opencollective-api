@@ -28,12 +28,12 @@ Subject: {{#if erratum}}[Erratum] {{/if}}Thank you for your contribution to {{{c
   {{/if}}
 
   <p>You can follow our future activities and how we will be spending the money on our open collective page:
-    <a href="https://opencollective.com/{{collective.slug}}">https://opencollective.com/{{collective.slug}}</a>.
+    <a href="{{accountUrl collective}}">{{accountUrl collective}}</a>.
   </p>
 
   <h2>Help us raise more money!</h2>
   <p>See our activities and transparent budget on
-    <a href="https://opencollective.com/{{collective.slug}}/donate">https://opencollective.com/{{collective.slug}}/donate</a>, and share the link to help us spread the word!
+    <a href="{{accountUrl collective}}/donate">{{accountUrl collective}}/donate</a>, and share the link to help us spread the word!
   </p>
 
   {{#if customMessage}}

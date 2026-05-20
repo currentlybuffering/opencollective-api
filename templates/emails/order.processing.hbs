@@ -24,7 +24,7 @@ Subject: Your {{currency order.totalAmount currency=order.currency}} {{order.typ
 {{else}}
 <h2>Help {{collective.name}}!</h2>
 <p>Share our link to help us get more contributions: <a
-    href="https://opencollective.com/{{collective.slug}}">https://opencollective.com/{{collective.slug}}</a>
+    href="{{accountUrl collective}}">{{accountUrl collective}}</a>
 </p>
 {{/if}}
 

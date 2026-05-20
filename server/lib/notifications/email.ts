@@ -18,6 +18,7 @@ import { ExpenseStatus } from '../../models/Expense';
 import { UpdateChannel } from '../../models/Update';
 import User from '../../models/User';
 import emailLib from '../email';
+import { getEntityPath, getEntityUrl } from '../account-urls';
 import logger from '../logger';
 import { getTransactionPdf } from '../pdf';
 import { reportMessageToSentry } from '../sentry';
@@ -368,7 +369,10 @@ export const notifyByEmail = async (activity: Activity) => {
       const conversation = await models.Conversation.findByPk(activity.data.ConversationId);
       activity.data.conversation = conversation.info;
       activity.data.UserId = get(activity.data.conversation, 'CreatedByUserId');
-      activity.data.path = `/${activity.data.collective.slug}/conversations/${activity.data.conversation.slug}-${activity.data.conversation.hashId}`;
+      activity.data.path = getEntityPath(
+        activity.data.comment,
+        `/${activity.data.collective.slug}/conversations/${activity.data.conversation.slug}-${activity.data.conversation.hashId}`,
+      );
 
       // Skip root comment as the notification is covered by the "New conversation" email
       if (conversation.RootCommentId === activity.data.comment.id) {
@@ -388,9 +392,10 @@ export const notifyByEmail = async (activity: Activity) => {
       activity.data.update = await models.Update.findByPk(activity.data.UpdateId);
       activity.data.update = activity.data.update.info;
       activity.data.UserId = activity.data.update.CreatedByUserId;
-      activity.data.path = `/${activity.data.collective.slug}/updates/${activity.data.update.slug}`;
-
-      // Notify the admins of the collective
+      activity.data.path = getEntityPath(
+        activity.data.comment,
+        `/${activity.data.collective.slug}/updates/${activity.data.update.slug}`,
+      );
       await notify.collective(activity, {
         from: config.email.noReply,
         exclude: [activity.UserId], // Don't notify the person who commented
@@ -420,7 +425,10 @@ export const notifyByEmail = async (activity: Activity) => {
       });
       activity.data.expense = activity.data.expense.info;
       activity.data.UserId = activity.data.expense.UserId;
-      activity.data.path = `/${activity.data.collective.slug}/expenses/${activity.data.expense.id}`;
+      activity.data.path = getEntityPath(
+        activity.data.comment,
+        `/${activity.data.collective.slug}/expenses/${activity.data.expense.id}`,
+      );
 
       const customEmailHeaders = {
         'x-opencollective-expense-status': activity.data.expense.status,
@@ -487,7 +495,10 @@ export const notifyByEmail = async (activity: Activity) => {
 
     case ActivityTypes.COLLECTIVE_EXPENSE_APPROVED:
       activity.data.actions = {
-        viewLatestExpenses: `${config.host.website}/${activity.data.collective.slug}/expenses#expense${activity.data.expense.id}`,
+        viewLatestExpenses: getEntityUrl(
+          activity.data.expense,
+          `/${activity.data.collective.slug}/expenses#expense${activity.data.expense.id}`,
+        ),
       };
       activity.data.expense.payoutMethodLabel = models.PayoutMethod.getLabel(activity.data.payoutMethod);
       await notify.user(activity, { from: config.email.noReply, userId: activity.data.expense.UserId });
@@ -526,7 +537,10 @@ export const notifyByEmail = async (activity: Activity) => {
 
     case ActivityTypes.COLLECTIVE_EXPENSE_REJECTED:
       activity.data.actions = {
-        viewLatestExpenses: `${config.host.website}/${activity.data.collective.slug}/expenses#expense${activity.data.expense.id}`,
+        viewLatestExpenses: getEntityUrl(
+          activity.data.expense,
+          `/${activity.data.collective.slug}/expenses#expense${activity.data.expense.id}`,
+        ),
       };
       await notify.user(activity, {
         from: config.email.noReply,
@@ -560,7 +574,10 @@ export const notifyByEmail = async (activity: Activity) => {
 
     case ActivityTypes.COLLECTIVE_EXPENSE_ERROR:
       activity.data.actions = {
-        viewLatestExpenses: `${config.host.website}/${activity.data.collective.slug}/expenses#expense${activity.data.expense.id}`,
+        viewLatestExpenses: getEntityUrl(
+          activity.data.expense,
+          `/${activity.data.collective.slug}/expenses#expense${activity.data.expense.id}`,
+        ),
       };
       await notify.user(activity, {
         from: config.email.noReply,
@@ -576,7 +593,10 @@ export const notifyByEmail = async (activity: Activity) => {
 
     case ActivityTypes.COLLECTIVE_EXPENSE_PROCESSING:
       activity.data.actions = {
-        viewLatestExpenses: `${config.host.website}/${activity.data.collective.slug}/expenses#expense${activity.data.expense.id}`,
+        viewLatestExpenses: getEntityUrl(
+          activity.data.expense,
+          `/${activity.data.collective.slug}/expenses#expense${activity.data.expense.id}`,
+        ),
       };
       await notify.user(activity, { from: config.email.noReply, userId: activity.data.expense.UserId });
       break;

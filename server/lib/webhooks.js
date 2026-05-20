@@ -3,6 +3,7 @@ import { pick } from 'lodash';
 import { activities } from '../constants';
 import { idEncode, IDENTIFIER_TYPES } from '../graphql/v2/identifiers';
 
+import { getAccountPageUrl } from './account-urls';
 import { formatCurrency } from './utils';
 
 /**
@@ -13,6 +14,22 @@ const getCollectiveInfo = collective => {
     return null;
   } else if (collective.isIncognito) {
     return pick(collective, ['type', 'name', 'image', 'previewImage']);
+  } else if (collective.isPrivate) {
+    return {
+      idV2: idEncode(collective.id, IDENTIFIER_TYPES.ACCOUNT),
+      ...pick(collective, [
+        'publicId',
+        'id',
+        'type',
+        'name',
+        'company',
+        'description',
+        'previewImage',
+        'image',
+        'isPrivate',
+      ]),
+      publicUrl: getAccountPageUrl(collective),
+    };
   } else {
     return {
       idV2: idEncode(collective.id, IDENTIFIER_TYPES.ACCOUNT),

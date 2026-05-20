@@ -33,7 +33,7 @@ Subject: 🎁 {{{emitter.name}}} has given you {{currency initialBalance currenc
             <p style="font-size: 17px; padding: 1em;">
               To redeem your {{currency initialBalance currency=currency}} gift card, click the button below.
             </p>
-            <a href="{{config.host.website}}/{{emitter.slug}}/redeem/{{redeemCode}}?email={{email}}" class="btn blue" style="padding: 1em 2em;">
+            <a href="{{accountUrl emitter}}/redeem/{{redeemCode}}?email={{email}}" class="btn blue" style="padding: 1em 2em;">
               <div style="font-size: 17px;">Redeem</div>
             </a>
           </center>
@@ -50,7 +50,7 @@ Subject: 🎁 {{{emitter.name}}} has given you {{currency initialBalance currenc
             <p style="font-size: 17px; padding: 0 1em;">
               To redeem your {{currency initialBalance currency=currency}} gift card, click the button below.
             </p>
-            <a href="{{config.host.website}}/{{emitter.slug}}/redeem/{{redeemCode}}?email={{email}}" class="btn blue" style="padding: 1em 2em;">
+            <a href="{{accountUrl emitter}}/redeem/{{redeemCode}}?email={{email}}" class="btn blue" style="padding: 1em 2em;">
               <div style="font-size: 17px;">Redeem</div>
             </a>
           </center>

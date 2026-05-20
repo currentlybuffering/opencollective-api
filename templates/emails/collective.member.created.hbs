@@ -7,7 +7,7 @@ Subject: New financial contributor to {{{collective.name}}}: {{{member.memberCol
 <p>{{> greeting }}</p>
 
 <p>{{#if member.memberCollective.isIncognito}}Someone (incognito){{else}}<a
-    href="{{config.host.website}}/{{member.memberCollective.slug}}">{{member.memberCollective.name}}</a>{{/if}} has become a new financial contributor to
+    href="{{accountUrl member.memberCollective}}">{{member.memberCollective.name}}</a>{{/if}} has become a new financial contributor to
 <a href="{{config.host.website}}{{collective.urlPath}}">{{collective.name}}</a>.</p>
 
 {{#if order.publicMessage}}
@@ -21,7 +21,7 @@ Subject: New financial contributor to {{{collective.name}}}: {{{member.memberCol
   <tr>
     {{#if member.memberCollective.previewImage}}
     <td>
-      <a href="{{config.host.website}}/{{member.memberCollective.slug}}">
+      <a href="{{accountUrl member.memberCollective}}">
         <img src="{{member.memberCollective.previewImage}}" height="64" /><br />
       </a>
     </td>
@@ -42,7 +42,7 @@ Subject: New financial contributor to {{{collective.name}}}: {{{member.memberCol
       {{/if}}
       <br />
       <a
-        href="{{config.host.website}}/{{member.memberCollective.slug}}">{{config.host.website}}/{{member.memberCollective.slug}}</a>
+        href="{{accountUrl member.memberCollective}}">{{accountUrl member.memberCollective}}</a>
     </td>
   </tr>
 </table>

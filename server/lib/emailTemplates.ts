@@ -2,6 +2,7 @@ import fs from 'fs';
 
 import config from 'config';
 
+import { getAccountPageUrl, getDashboardUrl } from './account-urls';
 import handlebars from './handlebars';
 
 /*
@@ -179,6 +180,28 @@ handlebars.registerHelper('permalink', ({ publicId } = {}, fallbackURL) => {
     throw new Error('no publicId set, fallbackURL is required');
   }
   return fallbackURL;
+});
+
+// Returns a safe URL to an account page (permalink for private accounts)
+handlebars.registerHelper('accountUrl', (account, parentAccount) => {
+  return getAccountPageUrl(account, parentAccount);
+});
+
+// Returns a safe URL to a dashboard section (permalink for private accounts)
+handlebars.registerHelper('dashboardUrl', (account, ...args) => {
+  const options = args.pop();
+  let section = typeof args[0] === 'string' ? args[0] : null;
+  let params: Record<string, string | number> = {};
+
+  if (options?.hash) {
+    if (options.hash.section && !section) {
+      section = options.hash.section;
+    }
+    params = { ...options.hash };
+    delete params.section;
+  }
+
+  return getDashboardUrl(account, section, params);
 });
 
 export const isValidTemplate = (template: string): template is EmailTemplates => {

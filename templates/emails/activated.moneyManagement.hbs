@@ -8,13 +8,13 @@ Subject: Money Management Activated — Welcome!
 
 <h3>Get Started</h3>
 <p>
-Visit your <a href="https://opencollective.com/dashboard/{{collective.slug}}">Dashboard</a> and explore the platform. In your dashboard, you will find a checklist to guide you through the things you need to do to set up your account.
+Visit your <a href="{{dashboardUrl collective}}">Dashboard</a> and explore the platform. In your dashboard, you will find a checklist to guide you through the things you need to do to set up your account.
 </p>
 
 {{#unless collective.plan}}
 <h3>Your Current Tier</h3>
 <p>
-You are currently on the <strong>Discover Tier</strong>. This grants you basic access to the platform and includes 1 active monthly collective and 10 expenses. Visit our <a href="https://opencollective.com/pricing">pricing page</a> to learn more about our tiers and plans. Visit your <a href="https://opencollective.com/dashboard/{{collective.slug}}/platform-subscription">platform payments page</a> to upgrade to a tier and a package that best suits your needs.
+You are currently on the <strong>Discover Tier</strong>. This grants you basic access to the platform and includes 1 active monthly collective and 10 expenses. Visit our <a href="https://opencollective.com/pricing">pricing page</a> to learn more about our tiers and plans. Visit your <a href="{{dashboardUrl collective 'platform-subscription'}}">platform payments page</a> to upgrade to a tier and a package that best suits your needs.
 </p>
 {{/unless}}
 
