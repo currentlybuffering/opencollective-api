@@ -1,3 +1,4 @@
+import { DataLoaderAI } from 'dataloader-ai';
 import DataLoader from 'dataloader';
 import { createContext } from 'dataloader-sequelize';
 import { get, groupBy } from 'lodash';
@@ -135,16 +136,16 @@ export const generateLoaders = req => {
     },
     UploadedFile: {
       ...context.loaders.UploadedFile,
-      byUrl: new DataLoader(async (urls: string[]) => {
+      byUrl: new DataLoaderAI(async (urls: readonly string[]) => {
         const files = await UploadedFile.findAll({ where: { url: urls } });
         return sortResultsSimple(urls, files, file => file.getDataValue('url'));
-      }),
-      byChecksum: new DataLoader(async (checksums: string[]) => {
+      }, { name: 'uploaded-file-by-url' }),
+      byChecksum: new DataLoaderAI(async (checksums: readonly string[]) => {
         const files = await UploadedFile.findAll({
           where: { data: { s3SHA256: { [Op.in]: checksums } } },
         });
         return sortResultsArray(checksums, files, file => file.data.s3SHA256);
-      }),
+      }, { name: 'uploaded-file-by-checksum' }),
       byPublicId: generateEntityByPublicIdLoader(UploadedFile),
       idByPublicId: generateEntityIdByPublicIdLoader(UploadedFile),
     },
@@ -202,7 +203,7 @@ export const generateLoaders = req => {
       idByPublicId: generateEntityIdByPublicIdLoader(Collective),
       byUserId: collectiveLoaders.byUserId(),
       mainProfileFromIncognito: collectiveLoaders.mainProfileFromIncognito(),
-      hostByCollectiveId: new DataLoader<number, Collective>(ids =>
+      hostByCollectiveId: new DataLoaderAI<number, Collective>((ids: readonly number[]) =>
         Collective.findAll({
           attributes: ['id'],
           where: { id: { [Op.in]: ids }, isActive: true },
@@ -214,8 +215,8 @@ export const generateLoaders = req => {
           }
           return ids.map(id => resultsById[id] || null);
         }),
-      ),
-      hostByStripeAccount: new DataLoader<string, Collective>(ids =>
+      , { name: 'collective-host-by-collective-id' }),
+      hostByStripeAccount: new DataLoaderAI<string, Collective>((ids: readonly string[]) =>
         ConnectedAccount.findAll({
           attributes: ['id', 'username'],
           where: { username: { [Op.in]: ids }, service: Service.STRIPE },
@@ -227,9 +228,9 @@ export const generateLoaders = req => {
           }
           return ids.map(id => resultsById[id] || null);
         }),
-      ),
+      , { name: 'collective-host-by-stripe-account' }),
 
-      hostedCollectivesCount: new DataLoader<number, number>(async collectiveIds => {
+      hostedCollectivesCount: new DataLoaderAI<number, number>(async (collectiveIds: readonly number[]) => {
         const results = await Collective.findAll({
           raw: true,
           attributes: ['HostCollectiveId', [sequelize.fn('COUNT', sequelize.col('id')), 'count']],
@@ -243,7 +244,7 @@ export const generateLoaders = req => {
         });
 
         return sortResultsSimple(collectiveIds, results, r => r.HostCollectiveId).map(result => result?.['count'] ?? 0);
-      }),
+      }, { name: 'collective-hosted-collectives-count' }),
 
       parent: buildLoaderForAssociation<Collective, Collective>(Collective, 'parent', {
         loader: parentIds => context.loaders.Collective.byId.loadMany(parentIds) as Promise<Collective[]>,
@@ -254,7 +255,7 @@ export const generateLoaders = req => {
         loader: ids => context.loaders.Collective.byId.loadMany(ids) as Promise<Collective[]>,
       }) as DataLoader<Collective, Collective>,
 
-      currentCollectiveBalance: new DataLoader<
+      currentCollectiveBalance: new DataLoaderAI<
         number,
         {
           netAmountInHostCurrnecy: number;
@@ -263,7 +264,7 @@ export const generateLoaders = req => {
           CollectiveId: number;
         }
       >(
-        collectiveIds =>
+        (collectiveIds: readonly number[]) =>
           sequelize
             .query<
               Array<{
@@ -298,9 +299,9 @@ export const generateLoaders = req => {
               CollectiveId: number;
             }>
           >,
-      ),
+      , { name: 'collective-current-balance' }),
 
-      currentCollectiveTransactionStats: new DataLoader<
+      currentCollectiveTransactionStats: new DataLoaderAI<
         number,
         {
           CollectiveId: number;
@@ -311,7 +312,7 @@ export const generateLoaders = req => {
           hostCurrency: string;
         }
       >(
-        collectiveIds =>
+        (collectiveIds: readonly number[]) =>
           sequelize
             .query<
               Array<{
@@ -346,15 +347,15 @@ export const generateLoaders = req => {
                 }
             >
           >,
-      ),
+      , { name: 'collective-current-transaction-stats' }),
 
       // Collective - Balance
       balance: {
         buildLoader({ endDate = null, includeChildren = false, withBlockedFunds = false } = {}) {
           const key = `collective-balance-${endDate}-${includeChildren}-${withBlockedFunds}`;
           if (!cachedLoaders[key]) {
-            cachedLoaders[key] = new DataLoader<number, { CollectiveId: number; value: number; currency: string }>(
-              async ids => {
+            cachedLoaders[key] = new DataLoaderAI<number, { CollectiveId: number; value: number; currency: string }>(
+              async (ids: readonly number[]) => {
                 const results = await getBalances(ids, {
                   endDate,
                   includeChildren,
@@ -366,8 +367,8 @@ export const generateLoaders = req => {
                   value: number;
                   currency: string;
                 }[];
-              },
-            );
+      }, { name: 'collective-balance' }
+      );
           }
           return cachedLoaders[key] as DataLoader<number, { CollectiveId: number; value: number; currency: string }>;
         },
@@ -382,26 +383,27 @@ export const generateLoaders = req => {
           endDate = null,
           includeChildren = false,
         }: { net?: boolean; kind?: string; startDate?: Date; endDate?: Date; includeChildren?: boolean } = {}) {
-          const key = `amountReceived-${net}-${kind}-${startDate}-${endDate}-${includeChildren}`;
-          if (!cachedLoaders[key]) {
-            cachedLoaders[key] = new DataLoader<number, { CollectiveId: number; value: number; currency: string }>(
-              ids =>
-                getSumCollectivesAmountReceived(ids, {
-                  net,
-                  kind,
-                  startDate,
-                  endDate,
-                  includeChildren,
-                  loaders: loaders,
-                }).then(
-                  results =>
-                    sortResults(ids, Object.values(results), 'CollectiveId') as {
-                      CollectiveId: number;
-                      value: number;
-                      currency: string;
-                    }[],
-                ),
-            );
+  const key = `amountReceived-${net}-${kind}-${startDate}-${endDate}-${includeChildren}`;
+  if (!cachedLoaders[key]) {
+    cachedLoaders[key] = new DataLoaderAI<number, { CollectiveId: number; value: number; currency: string }>(
+      (ids: readonly number[]) =>
+        getSumCollectivesAmountReceived(ids, {
+          net,
+          kind,
+          startDate,
+          endDate,
+          includeChildren,
+          loaders: loaders,
+        }).then(
+          results =>
+            sortResults(ids, Object.values(results), 'CollectiveId') as {
+              CollectiveId: number;
+              value: number;
+              currency: string;
+            }[],
+        ),
+      , { name: 'collective-amount-received' }
+    );
           }
           return cachedLoaders[key] as DataLoader<number, { CollectiveId: number; value: number; currency: string }>;
         },
@@ -424,28 +426,29 @@ export const generateLoaders = req => {
           includeChildren?: boolean;
           timeUnit?: string;
         } = {}) {
-          const key = `amountReceivedTimeSeries-${net}-${kind}-${startDate}-${endDate}-${includeChildren}-${timeUnit}`;
-          if (!cachedLoaders[key]) {
-            cachedLoaders[key] = new DataLoader<number, { CollectiveId: number; value: number; currency: string }>(
-              ids =>
-                getSumCollectivesAmountReceived(ids, {
-                  net,
-                  kind,
-                  startDate,
-                  endDate,
-                  includeChildren,
-                  groupByAttributes: [
-                    [sequelize.fn('DATE_TRUNC', timeUnit, sequelize.col('Transaction.createdAt')), 'date'],
-                  ],
-                }).then(
-                  results =>
-                    sortResults(ids, Object.values(results), 'CollectiveId') as {
-                      CollectiveId: number;
-                      value: number;
-                      currency: string;
-                    }[],
-                ),
-            );
+  const key = `amountReceivedTimeSeries-${net}-${kind}-${startDate}-${endDate}-${includeChildren}-${timeUnit}`;
+  if (!cachedLoaders[key]) {
+    cachedLoaders[key] = new DataLoaderAI<number, { CollectiveId: number; value: number; currency: string }>(
+      (ids: readonly number[]) =>
+        getSumCollectivesAmountReceived(ids, {
+          net,
+          kind,
+          startDate,
+          endDate,
+          includeChildren,
+          groupByAttributes: [
+            [sequelize.fn('DATE_TRUNC', timeUnit, sequelize.col('Transaction.createdAt')), 'date'],
+          ],
+        }).then(
+          results =>
+            sortResults(ids, Object.values(results), 'CollectiveId') as {
+              CollectiveId: number;
+              value: number;
+              currency: string;
+            }[],
+        ),
+      , { name: 'collective-amount-received-time-series' }
+    );
           }
           return cachedLoaders[key] as DataLoader<number, { CollectiveId: number; value: number; currency: string }>;
         },
@@ -468,27 +471,28 @@ export const generateLoaders = req => {
           includeChildren?: boolean;
           includeGiftCards?: boolean;
         } = {}) {
-          const key = `amount-spent-${net}-${kind}-${startDate}-${endDate}-${includeChildren}-${includeGiftCards}`;
-          if (!cachedLoaders[key]) {
-            cachedLoaders[key] = new DataLoader<number, { CollectiveId: number; value: number; currency: string }>(
-              ids =>
-                getSumCollectivesAmountSpent(ids, {
-                  net,
-                  kind,
-                  startDate,
-                  endDate,
-                  includeChildren,
-                  includeGiftCards,
-                  loaders: loaders,
-                }).then(
-                  results =>
-                    sortResults(ids, Object.values(results), 'CollectiveId') as {
-                      CollectiveId: number;
-                      value: number;
-                      currency: string;
-                    }[],
-                ),
-            );
+  const key = `amount-spent-${net}-${kind}-${startDate}-${endDate}-${includeChildren}-${includeGiftCards}`;
+  if (!cachedLoaders[key]) {
+    cachedLoaders[key] = new DataLoaderAI<number, { CollectiveId: number; value: number; currency: string }>(
+      (ids: readonly number[]) =>
+        getSumCollectivesAmountSpent(ids, {
+          net,
+          kind,
+          startDate,
+          endDate,
+          includeChildren,
+          includeGiftCards,
+          loaders: loaders,
+        }).then(
+          results =>
+            sortResults(ids, Object.values(results), 'CollectiveId') as {
+              CollectiveId: number;
+              value: number;
+              currency: string;
+            }[],
+        ),
+      , { name: 'collective-amount-spent' }
+    );
           }
           return cachedLoaders[key] as DataLoader<number, { CollectiveId: number; value: number; currency: string }>;
         },
@@ -503,17 +507,17 @@ export const generateLoaders = req => {
         }: { startDate?: Date; endDate?: Date; includeChildren?: boolean } = {}) {
           const key = `contributionsAndContributorsCount-${startDate}-${endDate}-${includeChildren}`;
           if (!cachedLoaders[key]) {
-            cachedLoaders[key] = new DataLoader<
-              number,
-              {
-                CollectiveId: number;
-                value: number;
-                currency: string;
-                count: number;
-                countDistinctFromCollective: number;
-              }
-            >(ids =>
-              sumCollectivesTransactions(ids, {
+    cachedLoaders[key] = new DataLoaderAI<
+      number,
+      {
+        CollectiveId: number;
+        value: number;
+        currency: string;
+        count: number;
+        countDistinctFromCollective: number;
+      }
+      >((ids: readonly number[]) =>
+      sumCollectivesTransactions(ids, {
                 column: 'amountInHostCurrency',
                 startDate,
                 endDate,
@@ -535,27 +539,28 @@ export const generateLoaders = req => {
                     currency: string;
                     count: number;
                     countDistinctFromCollective: number;
-                  }[],
-              ),
-            );
+        }[],
+      ),
+      , { name: 'collective-contributions-and-contributors-count' }
+    );
           }
           return cachedLoaders[key];
         },
       },
 
       // Collective - ConnectedAccounts
-      connectedAccounts: new DataLoader<number, ConnectedAccount[]>(async ids => {
+      connectedAccounts: new DataLoaderAI<number, ConnectedAccount[]>(async (ids: readonly number[]) => {
         const results = await ConnectedAccount.findAll({
           where: { CollectiveId: { [Op.in]: ids } },
         });
         return sortResults(ids, results, 'CollectiveId', []) as ConnectedAccount[][];
-      }),
+      }, { name: 'collective-connected-accounts' }),
 
       canSeePrivateProfileInfo: collectiveLoaders.canSeePrivateProfileInfo(req),
       canSeePrivateLocation: collectiveLoaders.canSeePrivateLocation(req),
       canSeePrivateAccount: collectiveLoaders.canSeePrivateAccount(req),
 
-      childrenIds: new DataLoader<number, number[]>(ids =>
+      childrenIds: new DataLoaderAI<number, number[]>((ids: readonly number[]) =>
         Collective.findAll({
           mapToModel: false,
           raw: true,
@@ -572,11 +577,11 @@ export const generateLoaders = req => {
             groupedResults.set(result.ParentCollectiveId, existingSet);
           }
 
-          return ids.map(id => Array.from(groupedResults.get(id) || []));
-        }),
-      ),
+        return ids.map(id => Array.from(groupedResults.get(id) || []));
+      }),
+      , { name: 'collective-children-ids' }),
 
-      yearlyBudget: new DataLoader<number, { CollectiveId: number; value: number; currency: string }>(ids =>
+      yearlyBudget: new DataLoaderAI<number, { CollectiveId: number; value: number; currency: string }>((ids: readonly number[]) =>
         getYearlyBudgets(ids).then(
           (results: Record<number, { CollectiveId: number; value: number; currency: string }>) =>
             sortResults(ids, Object.values(results), 'CollectiveId') as {
@@ -585,8 +590,8 @@ export const generateLoaders = req => {
               currency: string;
             }[],
         ),
-      ),
-      moneyManaged: new DataLoader<number, { CollectiveId?: number; value: number; currency: string }>(async ids => {
+      , { name: 'collective-yearly-budget' }),
+      moneyManaged: new DataLoaderAI<number, { CollectiveId?: number; value: number; currency: string }>(async (ids: readonly number[]) => {
         const results = await (sequelize as Sequelize).query<{ HostCollectiveId: number; sum: number; rate: number }>(
           `
           SELECT
@@ -622,15 +627,15 @@ export const generateLoaders = req => {
               }
             : { value: 0, currency: 'USD' },
         );
-      }),
+      }, { name: 'collective-money-managed' }),
       communityStats: {
         onHostContext: collectiveLoaders.communityStats.onHostContext(),
         forSpecificHostedCollective: collectiveLoaders.communityStats.forSpecificHostedCollective(),
       },
       // // Collective - Stats
       stats: {
-        backers: new DataLoader<number, Partial<Record<CollectiveType, number>> & Record<'all' | 'id', number>>(
-          async ids => {
+        backers: new DataLoaderAI<number, Partial<Record<CollectiveType, number>> & Record<'all' | 'id', number>>(
+          async (ids: readonly number[]) => {
             const rows = (await Member.findAll({
               attributes: [
                 'CollectiveId',
@@ -677,7 +682,7 @@ export const generateLoaders = req => {
             return sortResults(ids, results, 'CollectiveId') as Array<
               Partial<Record<CollectiveType, number>> & Record<'all' | 'id', number>
             >;
-          },
+          }, { name: 'collective-stats-backers' }
         ),
         activeRecurringContributions: {
           buildLoader({
@@ -693,10 +698,10 @@ export const generateLoaders = req => {
                     sequelize.col('collective.ParentCollectiveId'),
                     sequelize.col('collective.id'),
                   );
-              cachedLoaders[key] = new DataLoader<
-                number,
-                { CollectiveId: number; monthly: number; monthlyCount: number; yearly: number; yearlyCount: number }
-              >(async ids => {
+          cachedLoaders[key] = new DataLoaderAI<
+            number,
+            { CollectiveId: number; monthly: number; monthlyCount: number; yearly: number; yearlyCount: number }
+          >(async (ids: readonly number[]) => {
                 const rows = (await Order.findAll({
                   attributes: [
                     [collectiveIdCol, 'CollectiveId'],
@@ -759,9 +764,10 @@ export const generateLoaders = req => {
                         stats[`${interval}Count`] += result.count;
                       }
                     }
-                    return stats;
-                  }),
-                );
+          return stats;
+          }),
+          , { name: 'collective-active-recurring-contributions' }
+        );
               });
             }
             return cachedLoaders[key] as DataLoader<
@@ -770,7 +776,7 @@ export const generateLoaders = req => {
             >;
           },
         },
-        orders: new DataLoader<
+        orders: new DataLoaderAI<
           number,
           {
             CollectiveId: number;
@@ -781,7 +787,7 @@ export const generateLoaders = req => {
             numOrders3M: number;
             numOrders12M: number;
           }
-        >(async collectiveIds => {
+        >(async (collectiveIds: readonly number[]) => {
           const stats = (await sequelize.query(
             `SELECT * FROM "CollectiveOrderStats" WHERE "CollectiveId" IN (:collectiveIds)`,
             {
@@ -800,14 +806,14 @@ export const generateLoaders = req => {
           }[];
 
           return sortResultsSimple(collectiveIds, stats, row => row.CollectiveId);
-        }),
+        }, { name: 'collective-stats-orders' }),
         hostedAccountSummary: {
           buildLoader: ({ dateFrom, dateTo }: { dateFrom?: Date; dateTo?: Date } = {}) => {
             const key = `hostedAccountSummary-${dateFrom}-${dateTo}`;
             if (!cachedLoaders[key]) {
-              cachedLoaders[key] = new DataLoader<
-                number,
-                {
+          cachedLoaders[key] = new DataLoaderAI<
+            number,
+            {
                   CollectiveId: number;
                   hostCurrency: string;
                   daysSinceApproved: number;
@@ -820,9 +826,9 @@ export const generateLoaders = req => {
                   contributionRefundedTotal: number;
                   hostFeeTotal: number;
                   spentTotal: number;
-                  receivedTotal: number;
-                }
-              >(async collectiveIds => {
+        receivedTotal: number;
+            }
+          >(async (collectiveIds: readonly number[]) => {
                 const stats = (await sequelize.query(
                   `
                   SELECT
@@ -875,8 +881,9 @@ export const generateLoaders = req => {
                   receivedTotal: number;
                 }[];
 
-                return sortResultsSimple(collectiveIds, stats, row => row.CollectiveId);
-              });
+          return sortResultsSimple(collectiveIds, stats, row => row.CollectiveId);
+          }, { name: 'collective-hosted-account-summary' }
+        );
             }
 
             return cachedLoaders[key];
@@ -890,7 +897,7 @@ export const generateLoaders = req => {
       idByPublicId: generateEntityIdByPublicIdLoader(Tier),
       availableQuantity: generateTierAvailableQuantityLoader(),
       // Tier - totalDistinctOrders
-      totalDistinctOrders: new DataLoader<number, number>(ids =>
+      totalDistinctOrders: new DataLoaderAI<number, number>((ids: readonly number[]) =>
         Order.findAll({
           attributes: [
             'TierId',
@@ -908,20 +915,20 @@ export const generateLoaders = req => {
         }).then(results =>
           sortResults(ids, results, 'TierId').map(result => (get(result, 'dataValues.count') as number) || 0),
         ),
-      ),
+      , { name: 'tier-total-distinct-orders' }),
 
       // Tier - totalOrders
-      totalOrders: new DataLoader<number, number>(async ids => {
+      totalOrders: new DataLoaderAI<number, number>(async (ids: readonly number[]) => {
         const results = (await Order.findAll({
           attributes: ['TierId', [sequelize.fn('COALESCE', sequelize.fn('COUNT', sequelize.col('id')), 0), 'count']],
           where: { TierId: { [Op.in]: ids }, processedAt: { [Op.ne]: null } },
           group: ['TierId'],
         })) as unknown as { TierId: number; count: number }[];
         return sortResults(ids, results, 'TierId').map(result => get(result, 'dataValues.count') || 0);
-      }),
+      }, { name: 'tier-total-orders' }),
 
       // Tier - totalActiveDistinctOrders
-      totalActiveDistinctOrders: new DataLoader<number, number>(ids =>
+      totalActiveDistinctOrders: new DataLoaderAI<number, number>((ids: readonly number[]) =>
         Order.findAll({
           attributes: [
             'TierId',
@@ -939,102 +946,102 @@ export const generateLoaders = req => {
         }).then(results =>
           sortResults(ids, results, 'TierId').map(result => (get(result, 'dataValues.count') as number) || 0),
         ),
-      ),
+      , { name: 'tier-total-active-distinct-orders' }),
 
       // Tier - totalDonated
-      totalDonated: new DataLoader<number, number>(ids =>
+      totalDonated: new DataLoaderAI<number, number>((ids: readonly number[]) =>
         sequelize
           .query(
             `
-        SELECT "Order"."TierId", COALESCE(SUM("Transaction"."netAmountInCollectiveCurrency"), 0) AS "totalDonated"
-        FROM "Transactions" AS "Transaction"
-        INNER JOIN "Orders" AS "Order" ON "Transaction"."OrderId" = "Order"."id"
-          AND "Order"."deletedAt" IS NULL
-          -- the following would make the query slow
-          -- replaced by "kind" condition for the same effect
-          -- AND "Transaction"."CollectiveId" = "Order"."CollectiveId"
-        WHERE "Order"."TierId" IN (?)
-        AND "Transaction"."deletedAt" IS NULL
-        AND "Transaction"."RefundTransactionId" IS NULL
-        AND "Transaction"."type" = 'CREDIT'
-        AND "Transaction"."kind" IN ('CONTRIBUTION', 'ADDED_FUNDS')
-        GROUP BY "Order"."TierId";
-      `,
+            SELECT "Order"."TierId", COALESCE(SUM("Transaction"."netAmountInCollectiveCurrency"), 0) AS "totalDonated"
+            FROM "Transactions" AS "Transaction"
+            INNER JOIN "Orders" AS "Order" ON "Transaction"."OrderId" = "Order"."id"
+            AND "Order"."deletedAt" IS NULL
+            -- the following would make the query slow
+            -- replaced by "kind" condition for the same effect
+            -- AND "Transaction"."CollectiveId" = "Order"."CollectiveId"
+            WHERE "Order"."TierId" IN (?)
+            AND "Transaction"."deletedAt" IS NULL
+            AND "Transaction"."RefundTransactionId" IS NULL
+            AND "Transaction"."type" = 'CREDIT'
+            AND "Transaction"."kind" IN ('CONTRIBUTION', 'ADDED_FUNDS')
+            GROUP BY "Order"."TierId";
+            `,
             {
               replacements: [ids],
               type: QueryTypes.SELECT,
             },
           )
           .then(results => sortResults(ids, results, 'TierId').map(result => (result ? result['totalDonated'] : 0))),
-      ),
+      , { name: 'tier-total-donated' }),
 
       // Tier - totalMonthlyDonations
-      totalMonthlyDonations: new DataLoader<number, number>(ids =>
+      totalMonthlyDonations: new DataLoaderAI<number, number>((ids: readonly number[]) =>
         sequelize
           .query(
             `
-        SELECT o."TierId" AS "TierId", COALESCE(SUM(s."amount"), 0) AS "total"
-        FROM "Orders" o
-        INNER JOIN "Subscriptions" s ON o."SubscriptionId" = s.id
-        WHERE o."TierId" IN (?)
-        AND o."deletedAt" IS NULL
-        AND s."isActive" = TRUE
-        AND s."interval" = 'month'
-        GROUP BY "TierId";
-      `,
+            SELECT o."TierId" AS "TierId", COALESCE(SUM(s."amount"), 0) AS "total"
+            FROM "Orders" o
+            INNER JOIN "Subscriptions" s ON o."SubscriptionId" = s.id
+            WHERE o."TierId" IN (?)
+            AND o."deletedAt" IS NULL
+            AND s."isActive" = TRUE
+            AND s."interval" = 'month'
+            GROUP BY "TierId";
+            `,
             {
               replacements: [ids],
               type: QueryTypes.SELECT,
             },
           )
           .then(results => sortResults(ids, results, 'TierId').map(result => (result ? result['total'] : 0))),
-      ),
+      , { name: 'tier-total-monthly-donations' }),
 
       // Tier - totalYearlyDonations
-      totalYearlyDonations: new DataLoader<number, number>(ids =>
+      totalYearlyDonations: new DataLoaderAI<number, number>((ids: readonly number[]) =>
         sequelize
           .query(
             `
-        SELECT o."TierId" AS "TierId", COALESCE(SUM(s."amount"), 0) AS "total"
-        FROM "Orders" o
-        INNER JOIN "Subscriptions" s ON o."SubscriptionId" = s.id
-        WHERE o."TierId" IN (?)
-        AND o."deletedAt" IS NULL
-        AND s."isActive" = TRUE
-        AND s."interval" = 'year'
-        GROUP BY "TierId";
-      `,
+            SELECT o."TierId" AS "TierId", COALESCE(SUM(s."amount"), 0) AS "total"
+            FROM "Orders" o
+            INNER JOIN "Subscriptions" s ON o."SubscriptionId" = s.id
+            WHERE o."TierId" IN (?)
+            AND o."deletedAt" IS NULL
+            AND s."isActive" = TRUE
+            AND s."interval" = 'year'
+            GROUP BY "TierId";
+            `,
             {
               replacements: [ids],
               type: QueryTypes.SELECT,
             },
           )
           .then(results => sortResults(ids, results, 'TierId').map(result => (result ? result['total'] : 0))),
-      ),
+      , { name: 'tier-total-yearly-donations' }),
 
       // Tier - totalRecurringDonations
-      totalRecurringDonations: new DataLoader<number, number>(ids => {
+      totalRecurringDonations: new DataLoaderAI<number, number>((ids: readonly number[]) => {
         return sequelize
           .query(
             `
-          SELECT o."TierId" AS "TierId",
-          COALESCE(
-            SUM(
-              CASE
+            SELECT o."TierId" AS "TierId",
+            COALESCE(
+              SUM(
+                CASE
                 WHEN s."interval" = 'year'
-                  THEN s."amount"/12
+                THEN s."amount"/12
                 ELSE s."amount"
-              END
-            ), 0)
-          AS "total"
-          FROM "Orders" o
-          INNER JOIN "Subscriptions" s ON o."SubscriptionId" = s.id
-          WHERE o."TierId" IN (?)
-          AND o."deletedAt" IS NULL
-          AND s."isActive" = TRUE
-          AND s."interval" IN ('year', 'month')
-          GROUP BY "TierId";
-      `,
+                END
+              ), 0)
+            AS "total"
+            FROM "Orders" o
+            INNER JOIN "Subscriptions" s ON o."SubscriptionId" = s.id
+            WHERE o."TierId" IN (?)
+            AND o."deletedAt" IS NULL
+            AND s."isActive" = TRUE
+            AND s."interval" IN ('year', 'month')
+            GROUP BY "TierId";
+            `,
             {
               replacements: [ids],
               type: QueryTypes.SELECT,
@@ -1043,13 +1050,13 @@ export const generateLoaders = req => {
           .then(results =>
             sortResults(ids, results, 'TierId').map(result => (result ? (result['total'] as number) : 0)),
           );
-      }),
+      }, { name: 'tier-total-recurring-donations' }),
 
       // Tier - contributorsStats
-      contributorsStats: new DataLoader<
+      contributorsStats: new DataLoaderAI<
         number,
         { id: number; all: number; USER: number; ORGANIZATION: number; COLLECTIVE: number }
-      >(async tiersIds => {
+      >(async (tiersIds: readonly number[]) => {
         const results = (await Member.findAll({
           attributes: [
             'TierId',
@@ -1097,14 +1104,14 @@ export const generateLoaders = req => {
 
         // Return a sorted list to match dataloader format
         return tiersIds.map(tierId => resultsMap[tierId] || getDefaultStats(tierId));
-      }),
-    },
+      }, { name: 'tier-contributors-stats' }),
+      },
     PaymentMethod: {
       ...context.loaders.PaymentMethod,
       byPublicId: generateEntityByPublicIdLoader(PaymentMethod),
       idByPublicId: generateEntityIdByPublicIdLoader(PaymentMethod),
       // PaymentMethod - findByCollectiveId
-      findByCollectiveId: new DataLoader<number, PaymentMethod[]>(async CollectiveIds => {
+      findByCollectiveId: new DataLoaderAI<number, PaymentMethod[]>(async (CollectiveIds: readonly number[]) => {
         const results = await PaymentMethod.findAll({
           where: {
             CollectiveId: { [Op.in]: CollectiveIds },
@@ -1117,14 +1124,14 @@ export const generateLoaders = req => {
           order: [['id', 'DESC']],
         });
         return sortResults(CollectiveIds, results, 'CollectiveId', []) as PaymentMethod[][];
-      }),
-    },
+      }, { name: 'payment-method-by-collective-id' }),
+      },
     Order: {
       ...context.loaders.Order,
       byPublicId: generateEntityByPublicIdLoader(Order),
       idByPublicId: generateEntityIdByPublicIdLoader(Order),
       // Order - findByMembership
-      findByMembership: new DataLoader<string, Order[]>(combinedKeys =>
+      findByMembership: new DataLoaderAI<string, Order[]>((combinedKeys: readonly string[]) =>
         Order.findAll({
           where: {
             CollectiveId: { [Op.in]: [...new Set(combinedKeys.map(k => k.split(':')[0]))] },
@@ -1134,18 +1141,18 @@ export const generateLoaders = req => {
           },
           order: [['createdAt', 'DESC']],
         }).then(results => sortResults(combinedKeys, results, 'CollectiveId:FromCollectiveId', []) as Order[][]),
-      ),
+      , { name: 'order-by-membership' }),
 
       // Order - stats
       stats: {
-        transactions: new DataLoader<number, number>(ids =>
+        transactions: new DataLoaderAI<number, number>((ids: readonly number[]) =>
           Transaction.findAll({
             attributes: ['OrderId', [sequelize.fn('COALESCE', sequelize.fn('COUNT', sequelize.col('id')), 0), 'count']],
             where: { OrderId: { [Op.in]: ids } },
             group: ['OrderId'],
           }).then(results => sortResults(ids, results, 'OrderId').map(result => get(result, 'dataValues.count') || 0)),
-        ),
-        totalTransactions: new DataLoader<number, number>(keys =>
+        , { name: 'order-stats-transactions' }),
+        totalTransactions: new DataLoaderAI<number, number>((keys: readonly number[]) =>
           Transaction.findAll({
             attributes: ['OrderId', [sequelize.fn('SUM', sequelize.col('amount')), 'totalAmount']],
             where: { OrderId: { [Op.in]: keys } },
@@ -1153,7 +1160,7 @@ export const generateLoaders = req => {
           }).then(results =>
             sortResults(keys, results, 'OrderId').map(result => get(result, 'dataValues.totalAmount') || 0),
           ),
-        ),
+        , { name: 'order-stats-total-transactions' }),
       },
       // Order - activities
       activities: orderLoaders.generateOrderActivitiesLoader(),
@@ -1163,7 +1170,7 @@ export const generateLoaders = req => {
       ...context.loaders.Member,
       byPublicId: generateEntityByPublicIdLoader(Member),
       idByPublicId: generateEntityIdByPublicIdLoader(Member),
-      transactions: new DataLoader<string, Transaction[]>(combinedKeys =>
+      transactions: new DataLoaderAI<string, Transaction[]>((combinedKeys: readonly string[]) =>
         Transaction.findAll({
           where: {
             CollectiveId: { [Op.in]: [...new Set(combinedKeys.map(k => k.split(':')[0]))] },
@@ -1173,7 +1180,7 @@ export const generateLoaders = req => {
           },
           order: [['createdAt', 'DESC']],
         }).then(results => sortResults(combinedKeys, results, 'CollectiveId:FromCollectiveId', []) as Transaction[][]),
-      ),
+      , { name: 'member-transactions' }),
       adminUserEmailsForCollective: generateAdminUsersEmailsForCollectiveLoader(),
       adminMemberCollectiveIdsOfCollective: generateAdminMemberCollectiveIdsOfCollectiveLoader(),
       isActive: generateMemberIsActiveLoader(req),
@@ -1183,7 +1190,7 @@ export const generateLoaders = req => {
     },
     SocialLink: {
       ...context.loaders.SocialLink,
-      byCollectiveId: new DataLoader<number, SocialLink[]>(async keys => {
+      byCollectiveId: new DataLoaderAI<number, SocialLink[]>(async (keys: readonly number[]) => {
         const socialLinks = await SocialLink.findAll({
           where: {
             CollectiveId: { [Op.in]: keys },
@@ -1195,25 +1202,25 @@ export const generateLoaders = req => {
         });
 
         return sortResultsArray(keys, socialLinks, sl => sl.CollectiveId);
-      }),
+      }, { name: 'social-link-by-collective-id' }),
     },
     Transaction: {
       ...context.loaders.Transaction,
       byPublicId: generateEntityByPublicIdLoader(Transaction),
       idByPublicId: generateEntityIdByPublicIdLoader(Transaction),
-      byOrderId: new DataLoader<number, Transaction[]>(async keys => {
+      byOrderId: new DataLoaderAI<number, Transaction[]>(async (keys: readonly number[]) => {
         const where = { OrderId: { [Op.in]: keys } };
         const order = [['createdAt', 'ASC']] as OrderItem[];
         const transactions = await Transaction.findAll({ where, order });
         return sortResults(keys, transactions, 'OrderId', []) as Transaction[][];
-      }),
-      byExpenseId: new DataLoader<number, Transaction[]>(async keys => {
+      }, { name: 'transaction-by-order-id' }),
+      byExpenseId: new DataLoaderAI<number, Transaction[]>(async (keys: readonly number[]) => {
         const where = { ExpenseId: { [Op.in]: keys } };
         const order = [['createdAt', 'ASC']] as OrderItem[];
         const transactions = await Transaction.findAll({ where, order });
         return sortResults(keys, transactions, 'ExpenseId', []) as Transaction[][];
-      }),
-      directDonationsFromTo: new DataLoader<{ CollectiveId: number; FromCollectiveId: number }, number>(keys =>
+      }, { name: 'transaction-by-expense-id' }),
+      directDonationsFromTo: new DataLoaderAI<{ CollectiveId: number; FromCollectiveId: number }, number>((keys: readonly { CollectiveId: number; FromCollectiveId: number }[]) =>
         Transaction.findAll({
           attributes: [
             'FromCollectiveId',
@@ -1231,12 +1238,12 @@ export const generateLoaders = req => {
           results.forEach(r => {
             resultsByKey[`${r.FromCollectiveId}-${r.CollectiveId}`] = r.dataValues['totalAmount'];
           });
-          return keys.map(key => {
-            return resultsByKey[`${key.FromCollectiveId}-${key.CollectiveId}`] || 0;
-          });
-        }),
-      ),
-      totalAmountDonatedFromTo: new DataLoader<{ CollectiveId: number; FromCollectiveId: number }, number>(keys =>
+        return keys.map(key => {
+          return resultsByKey[`${key.FromCollectiveId}-${key.CollectiveId}`] || 0;
+        });
+      }),
+      , { name: 'transaction-direct-donations-from-to' }),
+      totalAmountDonatedFromTo: new DataLoaderAI<{ CollectiveId: number; FromCollectiveId: number }, number>((keys: readonly { CollectiveId: number; FromCollectiveId: number }[]) =>
         Transaction.findAll({
           attributes: [
             'FromCollectiveId',
@@ -1278,18 +1285,18 @@ export const generateLoaders = req => {
             const donated = resultsByKey[key] || 0;
             resultsByKey[key] = donated + dataValues['totalAmount'];
           });
-          return keys.map(key => {
-            return resultsByKey[`${key.FromCollectiveId}-${key.CollectiveId}`] || 0;
-          });
-        }),
-      ),
+        return keys.map(key => {
+          return resultsByKey[`${key.FromCollectiveId}-${key.CollectiveId}`] || 0;
+        });
+      }),
+      , { name: 'transaction-total-amount-donated-from-to' }),
       hostFeeAmountForTransaction: transactionLoaders.generateHostFeeAmountForTransactionLoader(),
       paymentProcessorFeeAmountForTransaction:
         transactionLoaders.generatePaymentProcessorFeeAmountForTransactionLoader(),
       taxAmountForTransaction: transactionLoaders.generateTaxAmountForTransactionLoader(),
       relatedTransactions: transactionLoaders.generateRelatedTransactionsLoader(),
       relatedContributionTransaction: transactionLoaders.generateRelatedContributionTransactionLoader(),
-      balanceById: new DataLoader<number, { id: number; balance: number }>(async (transactionIds: number[]) => {
+      balanceById: new DataLoaderAI<number, { id: number; balance: number }>(async (transactionIds: readonly number[]) => {
         const transactionBalances = await sequelize.query<{ id: number; balance: number }>(
           `SELECT      id, balance
           FROM        "TransactionBalances"
@@ -1301,8 +1308,8 @@ export const generateLoaders = req => {
         );
 
         return sortResultsSimple(transactionIds, transactionBalances);
-      }),
-    },
+      }, { name: 'transaction-balance-by-id' }),
+      },
     TransactionsImport: {
       ...context.loaders.TransactionsImport,
       byPublicId: generateEntityByPublicIdLoader(TransactionsImport),
@@ -1314,20 +1321,20 @@ export const generateLoaders = req => {
       ...context.loaders.TransactionsImportRow,
       byPublicId: generateEntityByPublicIdLoader(TransactionsImportRow),
       idByPublicId: generateEntityIdByPublicIdLoader(TransactionsImportRow),
-      byExpenseId: new DataLoader<number, TransactionsImportRow>(async expenseIds => {
+      byExpenseId: new DataLoaderAI<number, TransactionsImportRow>(async (expenseIds: readonly number[]) => {
         const rows = await TransactionsImportRow.findAll({
           where: { ExpenseId: { [Op.in]: expenseIds } },
         });
 
         return sortResultsSimple(expenseIds, rows, result => result['ExpenseId']);
-      }),
-      byOrderId: new DataLoader<string, TransactionsImportRow>(async orderIds => {
+      }, { name: 'transactions-import-row-by-expense-id' }),
+      byOrderId: new DataLoaderAI<string, TransactionsImportRow>(async (orderIds: readonly string[]) => {
         const rows = await TransactionsImportRow.findAll({
           where: { OrderId: { [Op.in]: orderIds } },
         });
 
         return sortResultsSimple(orderIds, rows, result => result['OrderId']);
-      }),
+      }, { name: 'transactions-import-row-by-order-id' }),
     },
     PlatformSubscription: {
       ...context.loaders.PlatformSubscription,
@@ -1341,19 +1348,19 @@ export const generateLoaders = req => {
     },
     ExpenseItem: {
       ...context.loaders.ExpenseItem,
-      byUrl: new DataLoader(async (urls: string[]) => {
+      byUrl: new DataLoaderAI(async (urls: readonly string[]) => {
         const items = await ExpenseItem.findAll({ where: { url: urls } });
         return sortResultsSimple(urls, items, file => file.getDataValue('url'));
-      }),
+      }, { name: 'expense-item-by-url' }),
       byPublicId: generateEntityByPublicIdLoader(ExpenseItem),
       idByPublicId: generateEntityIdByPublicIdLoader(ExpenseItem),
     },
     ExpenseAttachedFile: {
       ...context.loaders.ExpenseAttachedFile,
-      byUrl: new DataLoader(async (urls: string[]) => {
+      byUrl: new DataLoaderAI(async (urls: readonly string[]) => {
         const files = await ExpenseAttachedFile.findAll({ where: { url: urls } });
         return sortResultsSimple(urls, files, file => file.getDataValue('url'));
-      }),
+      }, { name: 'expense-attached-file-by-url' }),
       byPublicId: generateEntityByPublicIdLoader(ExpenseAttachedFile),
       idByPublicId: generateEntityIdByPublicIdLoader(ExpenseAttachedFile),
     },

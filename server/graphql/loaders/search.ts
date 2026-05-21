@@ -2,7 +2,7 @@ import assert from 'assert';
 
 import { ResponseBody } from '@opensearch-project/opensearch/api/_types/_core.search';
 import config from 'config';
-import DataLoader from 'dataloader';
+import { DataLoaderAI } from 'dataloader-ai';
 import { groupBy, pick } from 'lodash';
 
 import { formatIndexNameForOpenSearch } from '../../lib/open-search/common';
@@ -76,7 +76,7 @@ const getSearchIndexes = (requests: LoaderSearchParams[]): OpenSearchIndexReques
  * A loader to batch search requests on multiple indexes into a single query.
  */
 export const generateSearchLoaders = req => {
-  return new DataLoader<LoaderSearchParams, SearchResult | null>(async (requests: LoaderSearchParams[]) => {
+  return new DataLoaderAI<LoaderSearchParams, SearchResult | null>(async (requests: readonly LoaderSearchParams[]) => {
     if (requests.length > parseInt(config.limits.search.concurrentRequests)) {
       throw new Error('Too many concurrent search requests');
     }
@@ -180,5 +180,5 @@ export const generateSearchLoaders = req => {
         }
       }
     });
-  });
+  }, { name: 'search' });
 };

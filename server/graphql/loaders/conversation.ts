@@ -1,11 +1,11 @@
-import DataLoader from 'dataloader';
+import { DataLoaderAI } from 'dataloader-ai';
 import { QueryTypes } from 'sequelize';
 
 import models, { sequelize } from '../../models';
 
 export default {
   followers: (): DataLoader<number, object> =>
-    new DataLoader(async conversationIds => {
+    new DataLoaderAI(async (conversationIds: readonly number[]) => {
       const subscribedCollectives = await sequelize.query(
         `
         SELECT      c.*, f."ConversationId" AS __conversation_id__
@@ -35,12 +35,12 @@ export default {
         return result;
       }, {});
 
-      return conversationIds.map(conversationId => {
-        return groupedCollectives[conversationId] || [];
-      });
-    }),
+  return conversationIds.map(conversationId => {
+      return groupedCollectives[conversationId] || [];
+    });
+  }), { name: 'conversation-followers' }),
   commentsCount: (): DataLoader<number, number> =>
-    new DataLoader(async (conversationsIds: number[]) => {
+    new DataLoaderAI(async (conversationsIds: readonly number[]) => {
       const counts: Array<{ ConversationId: number; count: number }> = await sequelize.query(
         `
         SELECT "ConversationId", COUNT(id) as count
@@ -58,13 +58,13 @@ export default {
 
       const groupedCounts: { [ConversationId: number]: number } = {};
       counts.forEach(item => (groupedCounts[item.ConversationId] = item.count));
-      return conversationsIds.map(id => {
-        if (groupedCounts[id]) {
-          // -1 because we don't count the root comment
-          return groupedCounts[id] - 1;
-        } else {
-          return 0;
-        }
-      });
-    }),
+    return conversationsIds.map(id => {
+      if (groupedCounts[id]) {
+        // -1 because we don't count the root comment
+        return groupedCounts[id] - 1;
+      } else {
+        return 0;
+      }
+    });
+  }), { name: 'conversation-comments-count' }),
 };

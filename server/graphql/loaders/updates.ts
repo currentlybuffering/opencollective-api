@@ -1,4 +1,4 @@
-import DataLoader from 'dataloader';
+import { DataLoaderAI } from 'dataloader-ai';
 import express from 'express';
 import { set } from 'lodash';
 
@@ -9,7 +9,7 @@ type ReactionsCount = Partial<Record<ReactionEmoji, number>>;
 
 export default {
   reactionsByUpdateId: (): DataLoader<number, ReactionsCount> => {
-    return new DataLoader(async updateIds => {
+    return new DataLoaderAI(async (updateIds: readonly number[]) => {
       type ReactionsListQueryResult = [{ UpdateId: number; emoji: ReactionEmoji; count: number }];
       const reactionsList = (await models.EmojiReaction.count({
         where: { UpdateId: { [Op.in]: updateIds } },
@@ -23,10 +23,10 @@ export default {
       });
 
       return updateIds.map(id => reactionsMap[id] || {});
-    });
+    }, { name: 'update-reactions-by-update-id' });
   },
   remoteUserReactionsByUpdateId: (req: express.Request): DataLoader<number, ReactionEmoji> => {
-    return new DataLoader(async updateIds => {
+    return new DataLoaderAI(async (updateIds: readonly number[]) => {
       if (!req.remoteUser) {
         return updateIds.map(() => []);
       }
@@ -46,6 +46,6 @@ export default {
       });
 
       return updateIds.map(id => reactionsMap[id] || []);
-    });
+    }, { name: 'update-remote-user-reactions-by-update-id' });
   },
 };

@@ -1,4 +1,4 @@
-import DataLoader from 'dataloader';
+import { DataLoaderAI } from 'dataloader-ai';
 
 import ACTIVITY from '../../constants/activities';
 import { TransactionKind } from '../../constants/transaction-kind';
@@ -47,7 +47,7 @@ export const PRIVATE_ORDER_ACTIVITIES = [
  * Load all public activities for an order
  */
 export const generateOrderActivitiesLoader = (): DataLoader<number, Activity[]> => {
-  return new DataLoader(async (orderIDs: number[]) => {
+  return new DataLoaderAI(async (orderIDs: readonly number[]) => {
     const activities = await models.Activity.findAll({
       where: { OrderId: orderIDs, type: [...PRIVATE_ORDER_ACTIVITIES, ...PUBLIC_ORDER_ACTIVITIES] },
       order: [
@@ -57,11 +57,11 @@ export const generateOrderActivitiesLoader = (): DataLoader<number, Activity[]> 
     });
 
     return sortResultsArray(orderIDs, activities, activity => activity.OrderId);
-  });
+  }, { name: 'order-activities' });
 };
 
 export const generateOrderTotalContributedLoader = (): DataLoader<number, number> =>
-  new DataLoader(async (orderIds: number[]) => {
+  new DataLoaderAI(async (orderIds: readonly number[]) => {
     // The main assumption here is that Order.Currency is always the same as the CONTRIBUTION transactions
     const totalAmountsPerOrderId = (await models.Transaction.findAll({
       attributes: ['OrderId', [sequelize.fn('SUM', sequelize.col('amount')), 'totalAmount']],
@@ -77,4 +77,4 @@ export const generateOrderTotalContributedLoader = (): DataLoader<number, number
 
     const orders = sortResultsSimple(orderIds, totalAmountsPerOrderId, result => result.OrderId);
     return orders.map(t => t?.totalAmount);
-  });
+  }, { name: 'order-total-contributed' });

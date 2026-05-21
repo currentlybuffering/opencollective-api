@@ -1,4 +1,4 @@
-import DataLoader from 'dataloader';
+import { DataLoaderAI } from 'dataloader-ai';
 import { flatten, groupBy, uniq, zipObject } from 'lodash';
 import { QueryTypes } from 'sequelize';
 
@@ -18,7 +18,7 @@ export type TotalContributedToHost = {
 
 const loaders = {
   forCollectiveId: (): DataLoader<number, ContributorsCacheEntry> =>
-    new DataLoader(async collectiveIds => {
+    new DataLoaderAI(async (collectiveIds: readonly number[]) => {
       const uniqueIds = uniq(collectiveIds);
       const collectives = await models.Collective.findAll({ where: { id: uniqueIds } });
       const sortedCollectives = uniqueIds.map(id => collectives.find(c => c.id === id));
@@ -28,9 +28,9 @@ const loaders = {
       const contributorsByIds = zipObject(uniqueIds, allContributors);
       const result = collectiveIds.map(id => contributorsByIds[id]);
       return result;
-    }),
+    }, { name: 'contributors-for-collective-id' }),
   generateTotalContributedToHost: () =>
-    new DataLoader<{ CollectiveId: number; HostId: number; since: string }, TotalContributedToHost, string>(
+    new DataLoaderAI<{ CollectiveId: number; HostId: number; since: string }, TotalContributedToHost, string>(
       async requests => {
         const baseQuery = `
             SELECT t."FromCollectiveId" as "CollectiveId", SUM (t."amountInHostCurrency") as amount, t."hostCurrency" as currency, t."HostCollectiveId", :since as since
@@ -62,9 +62,10 @@ const loaders = {
         return sortResultsSimple(keys, results, genKeyFromResult);
       },
       {
-        cacheKeyFn: arg => `${arg.HostId}-${arg.since}-${arg.CollectiveId}`,
-      },
-    ),
+      cacheKeyFn: arg => `${arg.HostId}-${arg.since}-${arg.CollectiveId}`,
+      name: 'contributors-total-contributed-to-host',
+    },
+  ),
 };
 
 export default loaders;

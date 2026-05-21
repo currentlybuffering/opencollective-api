@@ -1,4 +1,4 @@
-import DataLoader from 'dataloader';
+import { DataLoaderAI } from 'dataloader-ai';
 
 import models, { Location } from '../../models';
 
@@ -9,10 +9,10 @@ export default {
    * Returns the location for this collective ID
    */
   byCollectiveId: (): DataLoader<number, Location> => {
-    return new DataLoader(async collectiveIds => {
+    return new DataLoaderAI(async (collectiveIds: readonly number[]) => {
       const locations = await models.Location.findAll({ where: { CollectiveId: collectiveIds } });
 
       return sortResultsSimple(collectiveIds, locations, result => result.dataValues['CollectiveId']);
-    });
+    }, { name: 'location-by-collective-id' });
   },
 };
