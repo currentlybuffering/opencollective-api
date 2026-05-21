@@ -1,4 +1,4 @@
-import DataLoader from 'dataloader';
+import { DataLoaderAI } from 'dataloader-ai';
 import { groupBy } from 'lodash';
 
 import { TransactionKind } from '../../constants/transaction-kind';
@@ -6,7 +6,7 @@ import models, { Op } from '../../models';
 import Transaction from '../../models/Transaction';
 
 export const generateHostFeeAmountForTransactionLoader = (): DataLoader<Transaction, number> =>
-  new DataLoader(
+  new DataLoaderAI(
     async (transactions: Transaction[]) => {
       const transactionsWithoutHostFee = transactions.filter(transaction => {
         // Legacy transactions have their host fee set on `hostFeeInHostCurrency`. No need to fetch for them
@@ -45,11 +45,12 @@ export const generateHostFeeAmountForTransactionLoader = (): DataLoader<Transact
     },
     {
       cacheKeyFn: transaction => transaction.id,
+      name: 'host-fee-amount-for-transaction',
     },
   );
 
 export const generatePaymentProcessorFeeAmountForTransactionLoader = (): DataLoader<Transaction, number> =>
-  new DataLoader(
+  new DataLoaderAI(
     async (transactions: Transaction[]) => {
       const transactionsWithoutProcessorFee = transactions.filter(transaction => {
         // Legacy transactions have their payment processor fee set on `paymentProcessorFeeInHostCurrency`. No need to fetch for them.
@@ -88,11 +89,12 @@ export const generatePaymentProcessorFeeAmountForTransactionLoader = (): DataLoa
     },
     {
       cacheKeyFn: transaction => transaction.id,
+      name: 'payment-processor-fee-amount-for-transaction',
     },
   );
 
 export const generateTaxAmountForTransactionLoader = (): DataLoader<Transaction, number> =>
-  new DataLoader(
+  new DataLoaderAI(
     async (transactions: Transaction[]) => {
       const transactionsThatMayHaveSeparateTaxes = transactions.filter(transaction => {
         return !transaction.taxAmount && Transaction.canHaveFees(transaction);
@@ -129,11 +131,12 @@ export const generateTaxAmountForTransactionLoader = (): DataLoader<Transaction,
     },
     {
       cacheKeyFn: transaction => transaction.id,
+      name: 'tax-amount-for-transaction',
     },
   );
 
 export const generateRelatedTransactionsLoader = (): DataLoader<Transaction, Transaction[]> =>
-  new DataLoader(
+  new DataLoaderAI(
     async (transactions: Transaction[]) => {
       const transactionGroups = transactions.map(transaction => transaction.TransactionGroup);
       const relatedTransactions = await models.Transaction.findAll({ where: { TransactionGroup: transactionGroups } });
@@ -148,11 +151,12 @@ export const generateRelatedTransactionsLoader = (): DataLoader<Transaction, Tra
     },
     {
       cacheKeyFn: transaction => transaction.id,
+      name: 'related-transactions',
     },
   );
 
 export const generateRelatedContributionTransactionLoader = (): DataLoader<Transaction, Transaction> => {
-  return new DataLoader(
+  return new DataLoaderAI(
     async (transactions: Transaction[]) => {
       const relatedTransactions = await models.Transaction.findAll({
         where: {
@@ -176,6 +180,7 @@ export const generateRelatedContributionTransactionLoader = (): DataLoader<Trans
     },
     {
       cacheKeyFn: transaction => transaction.id,
+      name: 'related-contribution-transaction',
     },
   );
 };

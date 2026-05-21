@@ -1,4 +1,4 @@
-import DataLoader from 'dataloader';
+import { DataLoaderAI } from 'dataloader-ai';
 import express from 'express';
 import { first, groupBy, uniq, uniqBy } from 'lodash';
 import { QueryTypes } from 'sequelize';
@@ -25,7 +25,7 @@ export default {
    * Returns the collective (account) for this user ID, including incognito profiles
    */
   byUserId: (): DataLoader<number, Collective> => {
-    return new DataLoader(async userIds => {
+    return new DataLoaderAI(async (userIds: readonly number[]) => {
       const collectives: Array<Collective> = await sequelize.query(
         ` SELECT      c.*, u.id AS __user_id__
           FROM        "Collectives" c
@@ -42,7 +42,7 @@ export default {
       );
 
       return sortResultsSimple(userIds, collectives, result => result.dataValues['__user_id__']);
-    });
+    }, { name: 'collective-by-user-id' });
   },
   /**
    * Receives a list of incognito profiles, return their associated "main" profiles.
@@ -50,7 +50,7 @@ export default {
    * does not check permissions
    */
   mainProfileFromIncognito: (): DataLoader<number, Collective> => {
-    return new DataLoader(async incognitoProfilesIds => {
+    return new DataLoaderAI(async (incognitoProfilesIds: readonly number[]) => {
       // Get all the admins for the incognito profiles
       const members = await models.Member.findAll({
         where: {
@@ -79,7 +79,7 @@ export default {
         const admin = first(groupedMembers[incognitoProfileId]);
         return admin?.memberCollective || null;
       });
-    });
+    }, { name: 'collective-main-profile-from-incognito' });
   },
   /**
    * To check if remoteUser has access to user's private info (email, legal name, etc). `remoteUser` must either:
@@ -88,7 +88,7 @@ export default {
    * - be an admin of the host of a collective where user is a member (even as incognito, and regardless of the role)
    */
   canSeePrivateProfileInfo: (req): DataLoader<number, boolean> => {
-    return new DataLoader(async (collectiveIds: number[]) => {
+    return new DataLoaderAI(async (collectiveIds: readonly number[]) => {
       const remoteUser = req.remoteUser;
       if (!remoteUser) {
         return collectiveIds.map(() => false);
@@ -137,7 +137,7 @@ export default {
           administratedMemberCollectiveIds.has(collectiveId)
         );
       });
-    });
+    }, { name: 'collective-can-see-private-profile-info' });
   },
   /**
    * To check if remoteUser has access to user's private location. `remoteUser` must either:
@@ -145,7 +145,7 @@ export default {
    * - be an admin of the host of a collective where user is a member (even as incognito, and regardless of the role)
    */
   canSeePrivateLocation: (req): DataLoader<number, boolean> => {
-    return new DataLoader(async (collectiveIds: number[]) => {
+    return new DataLoaderAI(async (collectiveIds: readonly number[]) => {
       const remoteUser = req.remoteUser;
       if (!remoteUser) {
         return collectiveIds.map(() => false);
@@ -188,7 +188,7 @@ export default {
           administratedMemberCollectiveIds.has(collectiveId)
         );
       });
-    });
+    }, { name: 'collective-can-see-private-location' });
   },
   /**
    * Returns true if the remote user is allowed to see a private account.
@@ -200,7 +200,7 @@ export default {
    * - the account is a fiscal host and the remote user has ADMIN or ACCOUNTANT role on any of its hosted accounts
    */
   canSeePrivateAccount: (req: express.Request): DataLoader<number, boolean> => {
-    return new DataLoader(async (collectiveIds: number[]) => {
+    return new DataLoaderAI(async (collectiveIds: readonly number[]) => {
       const remoteUser = req.remoteUser;
 
       // Load the accounts to check if they are private
@@ -273,11 +273,11 @@ export default {
           return canSeeByDirectOrHostRole.has(id) || canSeeAsHostedCollectiveAdmin.has(id);
         }
       });
-    });
+    }, { name: 'collective-can-see-private-account' });
   },
   communityStats: {
     onHostContext: (): DataLoader<{ HostCollectiveId: number; FromCollectiveId: number }, Collective> =>
-      new DataLoader(
+      new DataLoaderAI(
         async HostCollectivePairs => {
           const conditionals: Record<number, Set<number>> = {};
           const keys = HostCollectivePairs.map(pair => `${pair.HostCollectiveId}-${pair.FromCollectiveId}`);
@@ -322,14 +322,14 @@ export default {
             result => `${result.dataValues['contextualHostCollectiveId']}-${result.id}`,
           );
         },
-        { cacheKeyFn: arg => `${arg.HostCollectiveId}-${arg.FromCollectiveId}` },
-      ),
+          { cacheKeyFn: arg => `${arg.HostCollectiveId}-${arg.FromCollectiveId}`, name: 'collective-community-stats-on-host-context' },
+        ),
     forSpecificHostedCollective: (): DataLoader<
       { CollectiveId: number; HostCollectiveId: number; FromCollectiveId: number },
       AdminCommunityActivitySummaryRow
     > => {
       const makeKey = pair => `${pair.HostCollectiveId}-${pair.CollectiveId}-${pair.FromCollectiveId}`;
-      return new DataLoader(
+      return new DataLoaderAI(
         async hostedCollectivePairs => {
           const keys = hostedCollectivePairs.map(makeKey);
 
@@ -358,8 +358,8 @@ export default {
 
           return sortResultsSimple(keys, results, makeKey);
         },
-        { cacheKeyFn: makeKey },
-      );
+          { cacheKeyFn: makeKey, name: 'collective-community-stats-for-specific-hosted-collective' },
+        );
     },
   },
 };

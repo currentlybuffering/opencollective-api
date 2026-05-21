@@ -1,4 +1,4 @@
-import DataLoader from 'dataloader';
+import { DataLoaderAI } from 'dataloader-ai';
 import { groupBy } from 'lodash';
 import { QueryTypes } from 'sequelize';
 
@@ -17,7 +17,7 @@ type TransactionsImportStats = {
 };
 
 export const generateTransactionsImportStatsLoader = () => {
-  return new DataLoader(async (importIds: number[]): Promise<TransactionsImportStats[]> => {
+  return new DataLoaderAI(async (importIds: readonly number[]): Promise<TransactionsImportStats[]> => {
     const results: Partial<TransactionsImportStats>[] = await sequelize.query(
       `
       SELECT
@@ -54,14 +54,14 @@ export const generateTransactionsImportStatsLoader = () => {
         processed: result['processed'] || 0,
         pending: result['pending'] || 0,
         onHold: result['onHold'] || 0,
-        invalid: result['invalid'] || 0,
-      };
-    });
+      invalid: result['invalid'] || 0,
+    };
   });
+  }, { name: 'transactions-import-stats' });
 };
 
 export const generateBankSynchronizationTransactionsStatsLoader = () => {
-  return new DataLoader(async (hostIds: number[]): Promise<TransactionsImportStats[]> => {
+  return new DataLoaderAI(async (hostIds: readonly number[]): Promise<TransactionsImportStats[]> => {
     const results: Partial<TransactionsImportStats>[] = await sequelize.query(
       `
       SELECT
@@ -100,8 +100,8 @@ export const generateBankSynchronizationTransactionsStatsLoader = () => {
         processed: result.processed || 0,
         pending: result.pending || 0,
         onHold: result.onHold || 0,
-        invalid: result.invalid || 0,
-      };
-    });
+      invalid: result.invalid || 0,
+    };
   });
+  }, { name: 'bank-synchronization-transactions-stats' });
 };

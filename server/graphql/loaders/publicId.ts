@@ -1,4 +1,4 @@
-import DataLoader from 'dataloader';
+import { DataLoaderAI } from 'dataloader-ai';
 import type { ModelStatic } from 'sequelize';
 
 import { EntityShortIdPrefix } from '../../lib/permalink/entity-map';
@@ -10,20 +10,20 @@ import { sortResultsSimple } from './helpers';
 export function generateEntityByPublicIdLoader<
   MS extends ModelStatic<ModelWithPublicId<EntityShortIdPrefix, any, any>>,
 >(Model: MS): DataLoader<string, InstanceType<MS> | null> {
-  return new DataLoader(async (publicIds: string[]) => {
+  return new DataLoaderAI(async (publicIds: readonly string[]) => {
     const results = await Model.findAll({ where: { publicId: { [Op.in]: publicIds } } });
     return sortResultsSimple(publicIds, results, result => result.publicId) as InstanceType<MS>[];
-  });
+  }, { name: 'entity-by-public-id' });
 }
 
 export function generateEntityIdByPublicIdLoader<
   MS extends ModelStatic<ModelWithPublicId<EntityShortIdPrefix, any, any>>,
 >(Model: MS): DataLoader<string, number | null> {
-  return new DataLoader(async (publicIds: string[]) => {
+  return new DataLoaderAI(async (publicIds: readonly string[]) => {
     const results = await Model.findAll({
       where: { publicId: { [Op.in]: publicIds } },
       attributes: ['id', 'publicId'],
     });
     return sortResultsSimple(publicIds, results, result => result.publicId).map(result => result?.['id'] ?? null);
-  });
+  }, { name: 'entity-id-by-public-id' });
 }

@@ -1,4 +1,4 @@
-import DataLoader from 'dataloader';
+import { DataLoaderAI } from 'dataloader-ai';
 import express from 'express';
 import { set } from 'lodash';
 import { Sequelize } from 'sequelize';
@@ -14,8 +14,8 @@ type CommentCountByExpenseIdAndType = {
 
 export default {
   countByExpenseAndType: (): DataLoader<CommentCountByExpenseIdAndType, number> =>
-    new DataLoader(
-      async (ExpenseIdAndType: Array<CommentCountByExpenseIdAndType>) => {
+  new DataLoaderAI(
+    async (ExpenseIdAndType: Array<CommentCountByExpenseIdAndType>) => {
         const counters = await models.Comment.count({
           attributes: ['ExpenseId'],
           where: { [Op.or]: ExpenseIdAndType },
@@ -24,15 +24,16 @@ export default {
         return ExpenseIdAndType.map(({ ExpenseId }) => counters.find(c => c.ExpenseId === ExpenseId)?.count || 0);
       },
       {
-        cacheKeyFn: arg => {
-          const type = Array.isArray(arg.type) ? arg.type.sort().join('|') : arg.type;
-          return `${arg.ExpenseId}.${type}`;
-        },
+      cacheKeyFn: arg => {
+        const type = Array.isArray(arg.type) ? arg.type.sort().join('|') : arg.type;
+        return `${arg.ExpenseId}.${type}`;
       },
-    ),
+      name: 'comment-count-by-expense-and-type',
+    },
+  ),
 
   countByHostApplication: () => {
-    return new DataLoader<number, { comments: number; privateNotes: number }>(async hostApplicationIds => {
+    return new DataLoaderAI<number, { comments: number; privateNotes: number }>(async (hostApplicationIds: readonly number[]) => {
       const counters = (await models.Comment.findAll({
         raw: true,
         attributes: [
@@ -59,11 +60,11 @@ export default {
           privateNotes: count?.privateNotes || 0,
         };
       });
-    });
+    }, { name: 'comment-count-by-host-application' });
   },
 
   reactionsByCommentId: (): DataLoader<number, EmojiReaction> => {
-    return new DataLoader(async commentIds => {
+    return new DataLoaderAI(async (commentIds: readonly number[]) => {
       type ReactionsListQueryResult = [{ CommentId: number; emoji: ReactionEmoji; count: number }];
       const reactionsList = (await models.EmojiReaction.count({
         where: { CommentId: { [Op.in]: commentIds } },
@@ -76,11 +77,11 @@ export default {
       });
 
       return commentIds.map(id => reactionsMap[id] || {});
-    });
+    }, { name: 'comment-reactions-by-comment-id' });
   },
 
   remoteUserReactionsByCommentId: (req: express.Request): DataLoader<number, typeof models.EmojiReaction> => {
-    return new DataLoader(async commentIds => {
+    return new DataLoaderAI(async (commentIds: readonly number[]) => {
       if (!req.remoteUser) {
         return commentIds.map(() => []);
       }
@@ -99,6 +100,6 @@ export default {
       });
 
       return commentIds.map(id => reactionsMap[id] || []);
-    });
+    }, { name: 'comment-remote-user-reactions-by-comment-id' });
   },
 };

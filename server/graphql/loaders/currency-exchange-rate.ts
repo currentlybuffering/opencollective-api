@@ -1,4 +1,4 @@
-import DataLoader from 'dataloader';
+import { DataLoaderAI } from 'dataloader-ai';
 
 import { SupportedCurrency } from '../../constants/currencies';
 import { getDateKeyForFxRateMap, loadFxRatesMap, roundCentsAmount } from '../../lib/currency';
@@ -10,8 +10,8 @@ interface CurrencyFxRateRequest {
 }
 
 export const generateFxRateLoader = (): DataLoader<CurrencyFxRateRequest, number> => {
-  return new DataLoader(
-    async (requestedCurrencies: CurrencyFxRateRequest[]) => {
+  return new DataLoaderAI(
+    async (requestedCurrencies: readonly CurrencyFxRateRequest[]) => {
       const fxRates = await loadFxRatesMap(requestedCurrencies);
       return requestedCurrencies.map(
         request => fxRates[getDateKeyForFxRateMap(request.date)][request.fromCurrency][request.toCurrency],
@@ -22,6 +22,7 @@ export const generateFxRateLoader = (): DataLoader<CurrencyFxRateRequest, number
       cacheKeyFn: arg => {
         return `${arg.fromCurrency}-${arg.toCurrency}-${getDateKeyForFxRateMap(arg.date)}`;
       },
+      name: 'fx-rate',
     },
   );
 };
@@ -33,8 +34,8 @@ export type ConvertToCurrencyArgs = {
 };
 
 export const generateConvertToCurrencyLoader = (): DataLoader<ConvertToCurrencyArgs, number> => {
-  return new DataLoader(
-    async (requestedConversions: ConvertToCurrencyArgs[]) => {
+  return new DataLoaderAI(
+    async (requestedConversions: readonly ConvertToCurrencyArgs[]) => {
       const fxRates = await loadFxRatesMap(requestedConversions);
       return requestedConversions.map(request => {
         return roundCentsAmount(
@@ -46,6 +47,7 @@ export const generateConvertToCurrencyLoader = (): DataLoader<ConvertToCurrencyA
     {
       // Since the argument is an object, we need a custom serializer to be able to use it in the cache
       cacheKeyFn: arg => `${arg.amount}-${arg.fromCurrency}-${arg.toCurrency}`,
+      name: 'convert-to-currency',
     },
   );
 };

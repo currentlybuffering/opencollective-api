@@ -1,4 +1,4 @@
-import DataLoader from 'dataloader';
+import { DataLoaderAI } from 'dataloader-ai';
 import { groupBy } from 'lodash';
 
 import ACTIVITY from '../../constants/activities';
@@ -18,21 +18,21 @@ import { populateModelAssociations, sortResultsArray } from './helpers';
  * Loader for expense's items.
  */
 export const generateExpenseItemsLoader = (): DataLoader<number, ExpenseItem[]> => {
-  return new DataLoader(async (expenseIds: number[]) => {
+  return new DataLoaderAI(async (expenseIds: readonly number[]) => {
     const items = await models.ExpenseItem.findAll({
       where: { ExpenseId: { [Op.in]: expenseIds } },
       order: [['id', 'ASC']],
     });
 
     return sortResultsArray(expenseIds, items, item => item.ExpenseId);
-  });
+  }, { name: 'expense-items' });
 };
 
 /**
  * Load all activities for an expense
  */
 export const generateExpenseActivitiesLoader = (): DataLoader<number, Activity[]> => {
-  return new DataLoader(async (expenseIDs: number[]) => {
+  return new DataLoaderAI(async (expenseIDs: readonly number[]) => {
     const activities = await models.Activity.findAll({
       order: [['createdAt', 'ASC']],
       where: {
@@ -70,30 +70,30 @@ export const generateExpenseActivitiesLoader = (): DataLoader<number, Activity[]
     });
 
     return sortResultsArray(expenseIDs, activities, activity => activity.ExpenseId);
-  });
+  }, { name: 'expense-activities' });
 };
 
 /**
  * Loader for expense's attachedFiles.
  */
 export const attachedFiles = (): DataLoader<number, ExpenseAttachedFile[]> => {
-  return new DataLoader(async (expenseIds: number[]) => {
+  return new DataLoaderAI(async (expenseIds: readonly number[]) => {
     const attachedFiles = await models.ExpenseAttachedFile.findAll({
       where: { ExpenseId: { [Op.in]: expenseIds } },
     });
 
     return sortResultsArray(expenseIds, attachedFiles, file => file.ExpenseId);
-  });
+  }, { name: 'expense-attached-files' });
 };
 
 /**
  * Expense loader to check if userTaxForm is required before expense payment
  */
 export const taxFormRequiredBeforePayment = (): DataLoader<number, boolean> => {
-  return new DataLoader<number, boolean>(async (expenseIds: number[]): Promise<boolean[]> => {
+  return new DataLoaderAI<number, boolean>(async (expenseIds: readonly number[]): Promise<boolean[]> => {
     const expenseIdsPendingTaxForm = await queries.getTaxFormsRequiredForExpenses(expenseIds);
     return expenseIds.map(id => expenseIdsPendingTaxForm.has(id));
-  });
+  }, { name: 'expense-tax-form-required-before-payment' });
 };
 
 /**
@@ -103,7 +103,7 @@ export const generateExpenseToHostTransactionFxRateLoader = (): DataLoader<
   number,
   { rate: number; currency: SupportedCurrency }
 > =>
-  new DataLoader(async (expenseIds: number[]) => {
+  new DataLoaderAI(async (expenseIds: readonly number[]) => {
     const transactions = (await models.Transaction.findAll({
       raw: true,
       attributes: [
@@ -131,12 +131,12 @@ export const generateExpenseToHostTransactionFxRateLoader = (): DataLoader<
     return expenseIds.map(expenseId => {
       const transactionData = groupedTransactions[expenseId]?.[0];
       const rate = parseFloat(transactionData?.expenseToHostFxRate);
-      return isNaN(rate) ? null : { rate, currency: transactionData?.currency };
-    });
+    return isNaN(rate) ? null : { rate, currency: transactionData?.currency };
   });
+  }, { name: 'expense-to-host-transaction-fx-rate' });
 
 export const generateExpensesSecurityCheckLoader = req => {
-  return new DataLoader(
+  return new DataLoaderAI(
     async (expenses: Expense[]) => {
       await populateModelAssociations(req, expenses, [
         { fkField: 'CollectiveId', as: 'collective', modelName: 'Collective' },
@@ -155,6 +155,7 @@ export const generateExpensesSecurityCheckLoader = req => {
     },
     {
       cacheKeyFn: (expense: Expense) => expense.id,
+      name: 'expense-security-checks',
     },
   );
 };

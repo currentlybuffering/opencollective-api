@@ -1,4 +1,4 @@
-import DataLoader from 'dataloader';
+import { DataLoaderAI } from 'dataloader-ai';
 import _, { groupBy, keyBy, partition, remove, uniq } from 'lodash';
 import { QueryTypes } from 'sequelize';
 
@@ -6,7 +6,7 @@ import MemberRoles from '../../constants/roles';
 import models, { Collective, Member, sequelize, Tier } from '../../models';
 
 export const generateAdminUsersEmailsForCollectiveLoader = () => {
-  return new DataLoader(
+  return new DataLoaderAI(
     async (collectives: Collective[]) => {
       const [userCollectives, otherCollectives] = partition(collectives, collective => collective.type === 'USER');
       const queries = [];
@@ -51,12 +51,13 @@ export const generateAdminUsersEmailsForCollectiveLoader = () => {
     },
     {
       cacheKeyFn: (collective: Collective) => collective.id,
+      name: 'admin-user-emails-for-collective',
     },
   );
 };
 
 export const generateAdminMemberCollectiveIdsOfCollectiveLoader = () => {
-  return new DataLoader(async (collectiveIds: readonly number[]): Promise<number[][]> => {
+  return new DataLoaderAI(async (collectiveIds: readonly number[]): Promise<number[][]> => {
     const members = await models.Member.findAll({
       attributes: ['CollectiveId', 'MemberCollectiveId'],
       where: {
@@ -66,11 +67,11 @@ export const generateAdminMemberCollectiveIdsOfCollectiveLoader = () => {
     });
     const grouped = groupBy(members, 'CollectiveId');
     return collectiveIds.map(id => uniq((grouped[id] || []).map(m => m.MemberCollectiveId)));
-  });
+  }, { name: 'admin-member-collective-ids-of-collective' });
 };
 
 export const generateCountAdminMembersOfCollective = () => {
-  return new DataLoader(async (collectiveIds: number[]): Promise<number[]> => {
+  return new DataLoaderAI(async (collectiveIds: readonly number[]): Promise<number[]> => {
     const adminsByCollective = await models.Member.findAll({
       group: ['CollectiveId'],
       attributes: ['CollectiveId', [sequelize.fn('COUNT', sequelize.col('MemberCollectiveId')), 'adminCount']],
@@ -81,11 +82,11 @@ export const generateCountAdminMembersOfCollective = () => {
     });
     const result = _.keyBy(adminsByCollective, 'CollectiveId');
     return collectiveIds.map(collectiveId => (result[collectiveId]?.dataValues as any)?.adminCount || 0);
-  });
+  }, { name: 'count-admin-members-of-collective' });
 };
 
 export const generateMemberIsActiveLoader = (req: Express.Request) => {
-  return new DataLoader(async (memberIds: number[]): Promise<boolean[]> => {
+  return new DataLoaderAI(async (memberIds: readonly number[]): Promise<boolean[]> => {
     const membersToProcess = (await req.loaders.Member.byId.loadMany(memberIds)) as Member[];
     const activeMemberIds = new Set<number>();
 
@@ -148,11 +149,11 @@ export const generateMemberIsActiveLoader = (req: Express.Request) => {
     }
 
     return memberIds.map(id => activeMemberIds.has(id));
-  });
+  }, { name: 'member-is-active' });
 };
 
 export const generateRemoteUserIsAdminOfHostedAccountLoader = req => {
-  return new DataLoader(async (hostIds: number[]): Promise<boolean[]> => {
+  return new DataLoaderAI(async (hostIds: readonly number[]): Promise<boolean[]> => {
     if (!req.remoteUser) {
       return hostIds.map(() => false);
     }
@@ -178,7 +179,7 @@ export const generateRemoteUserIsAdminOfHostedAccountLoader = req => {
 
     const groupedResults = groupBy(results, 'HostCollectiveId');
     return hostIds.map(id => Boolean(groupedResults[id] && (groupedResults[id][0] as any).MembersCount > 0));
-  });
+  }, { name: 'remote-user-is-admin-of-hosted-account' });
 };
 
 /**
@@ -186,7 +187,7 @@ export const generateRemoteUserIsAdminOfHostedAccountLoader = req => {
  * aka he is an admin of an account that contributes to the collective.
  */
 export const generateRemoteUserIsIndirectFinancialContributor = (req: Express.Request) => {
-  return new DataLoader(async (collectiveIds: number[]): Promise<boolean[]> => {
+  return new DataLoaderAI(async (collectiveIds: readonly number[]): Promise<boolean[]> => {
     if (!req.remoteUser) {
       return collectiveIds.map(() => false);
     }
@@ -209,5 +210,5 @@ export const generateRemoteUserIsIndirectFinancialContributor = (req: Express.Re
 
     const groupedResults = keyBy(results, 'CollectiveId');
     return collectiveIds.map(id => groupedResults[id]?.['MembersCount'] > 0);
-  });
+  }, { name: 'remote-user-is-indirect-financial-contributor' });
 };

@@ -1,4 +1,4 @@
-import DataLoader from 'dataloader';
+import { DataLoaderAI } from 'dataloader-ai';
 import { QueryTypes } from 'sequelize';
 
 import { sequelize } from '../../models';
@@ -6,7 +6,7 @@ import { sequelize } from '../../models';
 import { sortResultsSimple } from './helpers';
 
 export const generateTotalAccountHostAgreementsLoader = () =>
-  new DataLoader<number, number>(async (collectiveIds: number[]) => {
+new DataLoaderAI<number, number>(async (collectiveIds: readonly number[]) => {
     const results: { id?: number; totalCount: number }[] = await sequelize.query(
       `
     SELECT c."id", count(a.id) as "totalCount"
@@ -30,5 +30,5 @@ export const generateTotalAccountHostAgreementsLoader = () =>
       },
     );
 
-    return sortResultsSimple(collectiveIds, results, result => result.id, { totalCount: 0 }).map(r => r.totalCount);
-  });
+return sortResultsSimple(collectiveIds, results, result => result.id, { totalCount: 0 }).map(r => r.totalCount);
+}, { name: 'total-account-host-agreements' });

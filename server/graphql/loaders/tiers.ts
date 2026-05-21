@@ -1,10 +1,10 @@
-import DataLoader from 'dataloader';
+import { DataLoaderAI } from 'dataloader-ai';
 import { QueryTypes } from 'sequelize';
 
 import { sequelize } from '../../models';
 
 export const generateTierAvailableQuantityLoader = () => {
-  return new DataLoader(tierIds =>
+  return new DataLoaderAI(tierIds =>
     sequelize
       .query<{ id: number; availableQuantity: number }>(
         `
@@ -44,5 +44,5 @@ export const generateTierAvailableQuantityLoader = () => {
           }
         });
       }),
-  );
+  ), { name: 'tier-available-quantity' });
 };

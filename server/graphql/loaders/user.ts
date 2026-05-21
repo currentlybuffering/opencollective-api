@@ -1,4 +1,4 @@
-import DataLoader from 'dataloader';
+import { DataLoaderAI } from 'dataloader-ai';
 import { QueryTypes } from 'sequelize';
 
 import models, { sequelize } from '../../models';
@@ -6,15 +6,15 @@ import User from '../../models/User';
 
 import { sortResultsSimple } from './helpers';
 
-export const generateUserByCollectiveIdLoader = (): DataLoader<number, User> => {
-  return new DataLoader(async (collectiveIds: number[]) => {
-    const users = await models.User.findAll({ where: { CollectiveId: collectiveIds } });
-    return sortResultsSimple(collectiveIds, users, user => user.CollectiveId);
-  });
+export const generateUserByCollectiveIdLoader = () => {
+  return new DataLoaderAI(async (collectiveIds: readonly number[]) => {
+    const users = await models.User.findAll({ where: { CollectiveId: collectiveIds as number[] } });
+    return sortResultsSimple(collectiveIds as number[], users, user => user.CollectiveId);
+  }, { name: 'user-by-collective-id' });
 };
 
-export const generateUserHasTwoFactorAuthEnabled = (): DataLoader<number, boolean> =>
-  new DataLoader(async (userIds: number[]) => {
+export const generateUserHasTwoFactorAuthEnabled = () =>
+  new DataLoaderAI(async (userIds: readonly number[]) => {
     const results: { UserId: number; hasTwoFactorAuthEnabled: boolean }[] = await sequelize.query(
       `
     SELECT u.id "UserId", (count(utfm.id) > 0) "hasTwoFactorAuthEnabled"
